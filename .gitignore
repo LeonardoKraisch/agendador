@@ -1,0 +1,16 @@
+# Dependências do Node (instaladas via npm)
+node_modules/
+npm-debug.log*
+
+# Compilação do TypeScript (onde os arquivos .js finais vão parar)
+dist/
+
+# Variáveis de Ambiente (onde ficará a URL do PostgreSQL/Drizzle)
+.env
+
+# Credenciais do Google Calendar (Crítico não ir para o GitHub)
+src/config/google_credentials.json
+
+# Diretórios temporários de editores/SO (Mínimo recomendado)
+.vscode/
+.DS_Store
