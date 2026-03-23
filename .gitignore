@@ -7,7 +7,7 @@ dist/
 
 # Variáveis de Ambiente (onde ficará a URL do PostgreSQL/Drizzle)
 .env
-
+docker-compose.yaml
 # Credenciais do Google Calendar (Crítico não ir para o GitHub)
 src/config/google_credentials.json
 
