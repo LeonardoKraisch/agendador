@@ -24,7 +24,10 @@
     // Interoperabilidade
     "esModuleInterop": true,
     "resolveJsonModule": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "paths": {
+      "@/*": ["*", "src/*"] // Permite importar usando @/ para acessar a pasta src
+    }
   },
   "include": ["src/**/*", "test.ts"],
   "exclude": ["node_modules"]

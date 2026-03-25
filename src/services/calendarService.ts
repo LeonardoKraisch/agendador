@@ -124,3 +124,28 @@ export async function createBooking(
     throw new Error("Falha na integração com a agenda.");
   }
 }
+
+export async function deleteAppointment(eventId: string) {
+  await calendarClient.events.delete({
+    auth: authClient,
+    calendarId: process.env.GOOGLE_CALENDAR_ID as string,
+    eventId: eventId,
+  });
+}
+
+export async function getUserAppointments(clientPhone: string) {
+  const now = new Date().toISOString();
+  const future = new Date();
+  future.setDate(future.getDate() + 30); // Busca até 30 dias na frente
+
+  const response = await calendarClient.events.list({
+    auth: authClient,
+    calendarId: process.env.GOOGLE_CALENDAR_ID as string,
+    timeMin: now,
+    timeMax: future.toISOString(),
+    q: clientPhone, // Busca o número no título/descrição
+    singleEvents: true,
+    orderBy: "startTime",
+  });
+  return response.data.items || [];
+}
