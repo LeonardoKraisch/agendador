@@ -16,16 +16,22 @@ export async function getAvailableSlots(
     requestBody: {
       timeMin,
       timeMax,
-      items: [{ id: "primary" }],
+      items: [{ id: process.env.GOOGLE_CALENDAR_ID }], // Usando variável de ambiente para maior flexibilidade
     },
   });
 
   const calendars = response.data.calendars;
-  const busyTimes = calendars?.["primary"]?.busy || [];
+  const busyTimes =
+    calendars?.[process.env.GOOGLE_CALENDAR_ID as string]?.busy || [];
 
   const availableSlots: string[] = [];
   let currentSlotStart = new Date(timeMin);
   const endOfDay = new Date(timeMax);
+
+  const agora = new Date();
+  // Margem de segurança: só mostra horários que começam daqui a 15 minutos
+  const margemSeguranca = 15 * 60000;
+  const limiteMinimo = new Date(agora.getTime() + margemSeguranca);
 
   while (currentSlotStart < endOfDay) {
     const currentSlotEnd = new Date(
@@ -33,6 +39,12 @@ export async function getAvailableSlots(
     );
 
     if (currentSlotEnd > endOfDay) break;
+
+    // Verificamos se o slot atual é menor que o limite mínimo (agora + margem)
+    if (currentSlotStart < limiteMinimo) {
+      currentSlotStart = currentSlotEnd;
+      continue; // Pula para o próximo slot sem nem olhar se está ocupado
+    }
 
     const isBusy = busyTimes.some((busyItem) => {
       if (!busyItem.start || !busyItem.end) return false;
@@ -82,7 +94,7 @@ export async function createBooking(
   try {
     const event = await calendarClient.events.insert({
       auth: authClient,
-      calendarId: "primary",
+      calendarId: process.env.GOOGLE_CALENDAR_ID,
       requestBody: {
         summary: `💈 Corte: ${clientName}`, // O que aparece no título da agenda
         description: `Agendamento via WhatsApp.\nTelefone: ${clientPhone}`,

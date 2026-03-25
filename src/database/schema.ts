@@ -1,4 +1,11 @@
-import { integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  integer,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  jsonb,
+} from "drizzle-orm/pg-core";
 
 export const customers = pgTable("customers", {
   id: serial("id").primaryKey(),
@@ -13,4 +20,11 @@ export const services = pgTable("services", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   durationInMinutes: integer("duration_in_minutes").notNull(),
+});
+
+export const sessions = pgTable("sessions", {
+  phone: text("phone").primaryKey(),
+  step: text("step").notNull(),
+  data: jsonb("data"), // A nossa "mochila" que viaja entre as etapas
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
