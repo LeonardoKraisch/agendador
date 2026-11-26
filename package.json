@@ -6,12 +6,13 @@
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch src/app.ts",
-    "test": "node --experimental-strip-types --no-warnings --test tests/",
+    "test": "node --experimental-strip-types --no-warnings --test \"tests/*.test.ts\"",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "build": "tsc",
     "start": "node dist/index.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:sync-profiles": "node --experimental-strip-types --no-warnings scripts/sync-profiles.ts"
   },
   "keywords": [
     "whatsapp",

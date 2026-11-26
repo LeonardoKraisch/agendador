@@ -34,7 +34,8 @@ export type Reply =
   | { key: "cancel_menu"; bookings: { serviceId: string; start: string }[] }
   | { key: "cancelled"; start: string }
   | { key: "cancel_too_late"; hours: number }
-  | { key: "unavailable" };
+  | { key: "unavailable" }
+  | { key: "slow_down" };
 
 type Fmt = {
   date: (isoDate: string) => string;
@@ -162,6 +163,8 @@ const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       };
     case "unavailable":
       return { text: "Tive um problema agora. Tente de novo em alguns instantes." };
+    case "slow_down":
+      return { text: "Muitas mensagens em pouco tempo. Aguarde um minuto e tente de novo." };
   }
 };
 
@@ -254,6 +257,8 @@ const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       return { text: `Cancellations close ${r.hours} h before the time. Please contact ${p.name} directly.` };
     case "unavailable":
       return { text: "Something went wrong. Please try again in a moment." };
+    case "slow_down":
+      return { text: "Too many messages in a short time. Please wait a minute and try again." };
   }
 };
 

@@ -68,3 +68,59 @@ export class ScriptedInterpreter implements InterpreterPort {
     return this.answer(text);
   }
 }
+
+import type { AppStore, Channel } from "../src/app/handle-incoming.ts";
+import type { Customer } from "../src/core/conversation.ts";
+
+export class MemoryStore implements AppStore {
+  profiles = new Map<string, BusinessProfile>();
+  processed = new Set<string>();
+  customers = new Map<string, Customer & { key: string }>();
+  conversations = new Map<string, { state: unknown; version: number }>();
+  counters = new Map<string, number>();
+  private seq = 0;
+  async loadProfile(id: string) {
+    return this.profiles.get(id) ?? null;
+  }
+  async markProcessed(b: string, c: Channel, m: string) {
+    const k = `${b}|${c}|${m}`;
+    if (this.processed.has(k)) return false;
+    this.processed.add(k);
+    return true;
+  }
+  async upsertCustomer(b: string, c: Channel, ext: string) {
+    const key = `${b}|${c}|${ext}`;
+    const found = [...this.customers.values()].find((x) => x.key === key);
+    if (found) return { id: found.id, name: found.name };
+    const created = { id: `cust${++this.seq}`, name: null, key };
+    this.customers.set(created.id, created);
+    return { id: created.id, name: null };
+  }
+  async loadConversation(id: string) {
+    return this.conversations.get(id) ?? null;
+  }
+  async saveConversation(id: string, state: unknown, expected: number | null) {
+    const cur = this.conversations.get(id);
+    if (expected === null ? cur : !cur || cur.version !== expected) return false;
+    this.conversations.set(id, { state, version: (cur?.version ?? -1) + 1 });
+    return true;
+  }
+  async hit(key: string, ws: Date, limit: number) {
+    const k = `${key}|${ws.toISOString()}`;
+    const n = (this.counters.get(k) ?? 0) + 1;
+    this.counters.set(k, n);
+    return n <= limit;
+  }
+}
+
+/** Liga o nome salvo pelo CustomerPort ao MemoryStore (como o Postgres faria). */
+export class StoreCustomers implements CustomerPort {
+  private store: MemoryStore;
+  constructor(store: MemoryStore) {
+    this.store = store;
+  }
+  async setName(id: string, name: string) {
+    const c = this.store.customers.get(id);
+    if (c) c.name = name;
+  }
+}

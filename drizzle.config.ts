@@ -7,7 +7,7 @@ if (!process.env.DATABASE_URL) {
 
 export default defineConfig({
   out: "./drizzle", // Onde ele vai salvar o histórico de migrações
-  schema: "./src/database/schema.ts", // Onde está o seu arquivo de tabelas
+  schema: "./src/infra/db/schema.ts",
   dialect: "postgresql",
   dbCredentials: {
     url: process.env.DATABASE_URL,
