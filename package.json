@@ -3,26 +3,27 @@
   "version": "1.0.0",
   "description": "Agente de agendamento parametrizável para negócios de serviço, com IA restrita e núcleo determinístico",
   "type": "module",
-  "main": "dist/index.js",
   "scripts": {
-    "dev": "tsx watch src/app.ts",
-    "test": "node --experimental-strip-types --no-warnings --test \"tests/*.test.ts\"",
-    "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio",
-    "build": "tsc",
-    "start": "node dist/index.js",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
     "typecheck": "tsc --noEmit",
-    "db:sync-profiles": "node --experimental-strip-types --no-warnings scripts/sync-profiles.ts"
+    "test": "node --experimental-strip-types --no-warnings --test \"tests/*.test.ts\"",
+    "db:sync-profiles": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/sync-profiles.ts",
+    "telegram:webhook": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/telegram-set-webhook.ts",
+    "db:studio": "drizzle-kit studio"
   },
   "keywords": [
-    "whatsapp",
+    "scheduling",
+    "booking",
     "agent",
-    "google-calendar",
-    "barbershop",
+    "ai",
+    "telegram",
+    "nextjs",
     "drizzle"
   ],
   "author": "Leonardo Kraisch",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
     "dotenv": "^17.3.1",
@@ -42,5 +43,6 @@
   },
   "engines": {
     "node": ">=22.6"
-  }
+  },
+  "private": true
 }

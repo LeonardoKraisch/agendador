@@ -69,7 +69,7 @@ export class ScriptedInterpreter implements InterpreterPort {
   }
 }
 
-import type { AppStore, Channel } from "../src/app/handle-incoming.ts";
+import type { AppStore, Channel } from "../src/application/handle-incoming.ts";
 import type { Customer } from "../src/core/conversation.ts";
 
 export class MemoryStore implements AppStore {

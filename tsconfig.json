@@ -1,34 +1,25 @@
 {
   "compilerOptions": {
-    "target": "ESNext",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "lib": ["ESNext"],
-    "types": ["node"],
-
-    // Configurações de Caminho e Importação
-    "baseUrl": ".",
-    "rootDir": "./",
-    "allowImportingTsExtensions": true, // Permite importar com .ts (O que você pediu)
-    "noEmit": true, // Como o ts-node/tsx roda direto, não precisamos gerar arquivos .js agora
-
-    // Qualidade de Código e Rigor (Padrão Sênior)
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "preserve",
     "strict": true,
-    "skipLibCheck": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "forceConsistentCasingInFileNames": true,
-
-    // Interoperabilidade
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
-    "isolatedModules": true,
-    "paths": {
-      "@/*": ["*", "src/*"] // Permite importar usando @/ para acessar a pasta src
-    }
+    "forceConsistentCasingInFileNames": true,
+    "incremental": true,
+    "plugins": [{ "name": "next" }]
   },
-  "include": ["src/**/*", "tests/**/*", "test.ts"],
+  "include": ["next-env.d.ts", "src/**/*", "tests/**/*", "scripts/**/*", ".next/types/**/*.ts"],
   "exclude": ["node_modules"]
 }

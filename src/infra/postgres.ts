@@ -1,7 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { and, asc, eq, gt, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
-import type { AppStore, Channel } from "../app/handle-incoming.ts";
+import type { AppStore, Channel } from "../application/handle-incoming.ts";
 import type { BusyBlock } from "../core/availability.ts";
 import type { Customer } from "../core/conversation.ts";
 import { type BookingPort, type BookingSummary, type CustomerPort, SlotTakenError } from "../core/ports.ts";

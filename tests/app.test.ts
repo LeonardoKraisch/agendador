@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { handleIncoming, type Deps, type IncomingMessage } from "../src/app/handle-incoming.ts";
+import { handleIncoming, type Deps, type IncomingMessage } from "../src/application/handle-incoming.ts";
 import { parseProfile } from "../src/core/profile.ts";
 import { MemoryBookings, MemoryStore, ScriptedInterpreter, StoreCustomers } from "./fakes.ts";
 
