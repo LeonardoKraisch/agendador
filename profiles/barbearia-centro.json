@@ -1,0 +1,39 @@
+{
+  "id": "barbearia-centro",
+  "name": "Barbearia Centro",
+  "timezone": "America/Sao_Paulo",
+  "locale": "pt-BR",
+  "currency": "BRL",
+  "slotStepMinutes": 30,
+  "hours": {
+    "mon": [{ "open": "09:00", "close": "12:00" }, { "open": "13:00", "close": "19:00" }],
+    "tue": [{ "open": "09:00", "close": "12:00" }, { "open": "13:00", "close": "19:00" }],
+    "wed": [{ "open": "09:00", "close": "12:00" }, { "open": "13:00", "close": "19:00" }],
+    "thu": [{ "open": "09:00", "close": "12:00" }, { "open": "13:00", "close": "19:00" }],
+    "fri": [{ "open": "09:00", "close": "12:00" }, { "open": "13:00", "close": "19:00" }],
+    "sat": [{ "open": "09:00", "close": "14:00" }],
+    "sun": []
+  },
+  "closedDates": ["2026-12-25", "2027-01-01"],
+  "services": [
+    { "id": "corte", "name": "Corte", "durationMinutes": 30, "priceCents": 4500, "professionalIds": ["joao", "carla"] },
+    { "id": "barba", "name": "Barba", "durationMinutes": 30, "priceCents": 3500, "professionalIds": ["joao"] },
+    { "id": "corte-barba", "name": "Corte e barba", "durationMinutes": 60, "priceCents": 7000, "professionalIds": ["joao"] }
+  ],
+  "professionals": [
+    { "id": "joao", "name": "João" },
+    {
+      "id": "carla",
+      "name": "Carla",
+      "hours": {
+        "tue": [{ "open": "13:00", "close": "19:00" }],
+        "wed": [{ "open": "13:00", "close": "19:00" }],
+        "thu": [{ "open": "13:00", "close": "19:00" }],
+        "fri": [{ "open": "13:00", "close": "19:00" }],
+        "sat": [{ "open": "09:00", "close": "14:00" }]
+      }
+    }
+  ],
+  "rules": { "minNoticeMinutes": 60, "maxDaysAhead": 30, "cancelUntilHoursBefore": 2 },
+  "channels": { "web": true, "telegram": true }
+}

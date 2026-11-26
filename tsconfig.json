@@ -29,6 +29,6 @@
       "@/*": ["*", "src/*"] // Permite importar usando @/ para acessar a pasta src
     }
   },
-  "include": ["src/**/*", "test.ts"],
+  "include": ["src/**/*", "tests/**/*", "test.ts"],
   "exclude": ["node_modules"]
 }

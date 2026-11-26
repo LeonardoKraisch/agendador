@@ -1,0 +1,29 @@
+{
+  "id": "clinica-movimento",
+  "name": "Clínica Movimento",
+  "timezone": "America/Sao_Paulo",
+  "locale": "pt-BR",
+  "currency": "BRL",
+  "slotStepMinutes": 60,
+  "hours": {
+    "mon": [{ "open": "07:00", "close": "12:00" }, { "open": "14:00", "close": "20:00" }],
+    "tue": [{ "open": "07:00", "close": "12:00" }, { "open": "14:00", "close": "20:00" }],
+    "wed": [{ "open": "07:00", "close": "12:00" }, { "open": "14:00", "close": "20:00" }],
+    "thu": [{ "open": "07:00", "close": "12:00" }, { "open": "14:00", "close": "20:00" }],
+    "fri": [{ "open": "07:00", "close": "12:00" }, { "open": "14:00", "close": "18:00" }],
+    "sat": [],
+    "sun": []
+  },
+  "closedDates": [],
+  "services": [
+    { "id": "avaliacao", "name": "Avaliação fisioterapêutica", "durationMinutes": 50, "bufferMinutes": 10, "priceCents": 18000, "professionalIds": ["ana", "rafael"] },
+    { "id": "sessao", "name": "Sessão de fisioterapia", "durationMinutes": 50, "bufferMinutes": 10, "priceCents": 15000, "professionalIds": ["ana", "rafael"] },
+    { "id": "pilates", "name": "Pilates clínico", "durationMinutes": 50, "bufferMinutes": 10, "priceCents": 12000, "professionalIds": ["rafael"] }
+  ],
+  "professionals": [
+    { "id": "ana", "name": "Dra. Ana" },
+    { "id": "rafael", "name": "Dr. Rafael" }
+  ],
+  "rules": { "minNoticeMinutes": 240, "maxDaysAhead": 45, "cancelUntilHoursBefore": 24 },
+  "channels": { "web": true, "telegram": true }
+}

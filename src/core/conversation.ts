@@ -1,0 +1,405 @@
+import { z } from "zod";
+import {
+  computeSlots,
+  filterByPreference,
+  upcomingOpenDates,
+  type TimePreference,
+} from "./availability.ts";
+import { type Intent, validateIntent } from "./intent.ts";
+import { type BusinessProfile, findService } from "./profile.ts";
+import { type Ports, SlotTakenError } from "./ports.ts";
+import { type OutgoingMessage, type Reply, render } from "./replies.ts";
+import { localTime } from "./time.ts";
+
+export const MAX_INPUT_CHARS = 500;
+const MAX_SLOTS_SHOWN = 12;
+const DATES_SHOWN = 7;
+
+const timePref = z.custom<TimePreference>((v) => typeof v === "object" && v !== null && "kind" in v);
+
+/** Estado da conversa, validado ao ler do banco: um estado corrompido volta para "idle". */
+export const ConversationStateSchema = z.discriminatedUnion("step", [
+  z.object({ step: z.literal("idle") }),
+  z.object({ step: z.literal("awaiting_name") }),
+  z.object({
+    step: z.literal("awaiting_service"),
+    date: z.string().optional(),
+    timePreference: timePref.optional(),
+  }),
+  z.object({
+    step: z.literal("awaiting_date"),
+    serviceId: z.string(),
+    professionalId: z.string().optional(),
+    timePreference: timePref.optional(),
+    dates: z.array(z.string()).max(DATES_SHOWN),
+  }),
+  z.object({
+    step: z.literal("awaiting_slot"),
+    serviceId: z.string(),
+    date: z.string(),
+    professionalId: z.string().optional(),
+    slots: z
+      .array(z.object({ start: z.string(), professionalId: z.string() }))
+      .max(MAX_SLOTS_SHOWN),
+  }),
+  z.object({
+    step: z.literal("awaiting_confirmation"),
+    serviceId: z.string(),
+    date: z.string(),
+    start: z.string(),
+    professionalId: z.string(),
+  }),
+  z.object({
+    step: z.literal("awaiting_cancel_choice"),
+    bookings: z
+      .array(z.object({ id: z.string(), start: z.string(), serviceId: z.string() }))
+      .max(20),
+  }),
+]);
+export type ConversationState = z.infer<typeof ConversationStateSchema>;
+
+export function parseState(raw: unknown): ConversationState {
+  const r = ConversationStateSchema.safeParse(raw);
+  return r.success ? r.data : { step: "idle" };
+}
+
+export type Customer = { id: string; name: string | null };
+export type TurnResult = { state: ConversationState; messages: OutgoingMessage[] };
+
+/** Normaliza para comparar comandos: minúsculas e sem acentos. */
+const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .trim();
+
+const RESET = new Set(["0", "menu", "reiniciar", "recomecar", "reset", "/start", "start"]);
+const CANCEL = new Set(["cancelar", "/cancelar", "cancel", "/cancel"]);
+const YES = new Set(["1", "sim", "s", "confirmar", "confirmo", "yes", "y", "ok"]);
+const NO = new Set(["2", "nao", "n", "no"]);
+const MY_BOOKINGS = new Set(["meus horarios", "meus agendamentos", "my bookings", "/agendamentos"]);
+const HELP = new Set(["ajuda", "help", "/help", "/ajuda"]);
+
+/** Nome: letras (com acento), espaço, apóstrofo e hífen; 2 a 60 caracteres. */
+export function sanitizeName(text: string): string | null {
+  const n = text.replace(/\s+/g, " ").trim();
+  if (n.length < 2 || n.length > 60) return null;
+  if (!/^[\p{L}][\p{L}' -]*$/u.test(n)) return null;
+  return n
+    .split(" ")
+    .map((w) => (w ? w[0]!.toLocaleUpperCase() + w.slice(1) : w))
+    .join(" ");
+}
+
+const pickIndex = (text: string, length: number): number | null => {
+  if (!/^\d{1,2}$/.test(text)) return null;
+  const i = Number(text) - 1;
+  return i >= 0 && i < length ? i : null;
+};
+
+/**
+ * Processa uma mensagem do cliente.
+ * Determinístico nas escolhas numeradas; a IA só entra para texto livre,
+ * e o que ela devolve passa por validateIntent antes de qualquer uso.
+ */
+export async function handleMessage(params: {
+  profile: BusinessProfile;
+  ports: Ports;
+  customer: Customer;
+  state: ConversationState;
+  text: string;
+}): Promise<TurnResult> {
+  const { profile, ports, customer } = params;
+  let state = params.state;
+  const now = ports.clock();
+  const out: Reply[] = [];
+  const say = (r: Reply) => out.push(r);
+  const done = (next: ConversationState): TurnResult => ({
+    state: next,
+    messages: out.map((r) => render(profile, r)),
+  });
+
+  const text = params.text.replace(/\s+/g, " ").trim();
+  if (text.length === 0) return done(state);
+  if (text.length > MAX_INPUT_CHARS) {
+    say({ key: "too_long", max: MAX_INPUT_CHARS });
+    return done(state);
+  }
+  const cmd = fold(text);
+
+  // ---------- helpers que encadeiam etapas ----------
+
+  const serviceMenu = (extra?: { date?: string; timePreference?: TimePreference }) => {
+    say({ key: "service_menu", name: customer.name ?? undefined });
+    return done({ step: "awaiting_service", ...extra });
+  };
+
+  const askDate = (serviceId: string, extra?: { professionalId?: string; timePreference?: TimePreference }) => {
+    const dates = upcomingOpenDates(profile, now, DATES_SHOWN);
+    say({ key: "ask_date", serviceId, dates });
+    return done({ step: "awaiting_date", serviceId, dates, ...extra });
+  };
+
+  const showSlots = async (
+    serviceId: string,
+    date: string,
+    opts: { professionalId?: string; timePreference?: TimePreference } = {},
+  ): Promise<TurnResult> => {
+    const busy = await ports.bookings.busyBlocks(profile, date);
+    const all = computeSlots({ profile, serviceId, date, busy, now, professionalId: opts.professionalId });
+    if (all.length === 0) {
+      say({ key: "no_slots", date });
+      return askDate(serviceId, opts);
+    }
+    let shown = all;
+    if (opts.timePreference) {
+      const filtered = filterByPreference(all, opts.timePreference, profile.timezone, localTime);
+      if (filtered.length > 0) shown = filtered;
+      else say({ key: "no_slots_in_period", date });
+    }
+    shown = shown.slice(0, MAX_SLOTS_SHOWN);
+    const slots = shown.map((s) => ({
+      start: s.start.toISOString(),
+      // Sem preferência de profissional: o primeiro disponível naquele horário.
+      professionalId: opts.professionalId ?? s.professionalIds[0]!,
+    }));
+    say({ key: "slot_menu", date, starts: slots.map((s) => s.start) });
+    return done({ step: "awaiting_slot", serviceId, date, professionalId: opts.professionalId, slots });
+  };
+
+  const startCancel = async (): Promise<TurnResult> => {
+    const list = await ports.bookings.upcoming(profile.id, customer.id, now);
+    if (list.length === 0) {
+      say({ key: "no_bookings" });
+      return done({ step: "idle" });
+    }
+    const bookings = list.slice(0, 20).map((b) => ({
+      id: b.id,
+      start: b.start.toISOString(),
+      serviceId: b.serviceId,
+    }));
+    say({ key: "cancel_menu", bookings });
+    return done({ step: "awaiting_cancel_choice", bookings });
+  };
+
+  const listBookings = async (): Promise<TurnResult> => {
+    const list = await ports.bookings.upcoming(profile.id, customer.id, now);
+    if (list.length === 0) say({ key: "no_bookings" });
+    else
+      say({
+        key: "bookings_list",
+        bookings: list.map((b) => ({
+          serviceId: b.serviceId,
+          start: b.start.toISOString(),
+          professionalId: b.professionalId,
+        })),
+      });
+    return done({ step: "idle" });
+  };
+
+  /** Chama a IA, se houver, e valida a saída. Qualquer falha vira null. */
+  const interpret = async (): Promise<Intent | null> => {
+    if (!ports.interpreter) return null;
+    try {
+      const raw = await ports.interpreter.interpret({ text, profile, now });
+      return validateIntent(raw, profile, now);
+    } catch {
+      return null;
+    }
+  };
+
+  /** Aplica uma intenção já validada, aproveitando o que o estado atual já sabe. */
+  const applyIntent = async (
+    intent: Intent | null,
+    base: { serviceId?: string; date?: string; timePreference?: TimePreference; professionalId?: string },
+    fallback: () => TurnResult | Promise<TurnResult>,
+  ): Promise<TurnResult> => {
+    if (!intent) {
+      say({ key: "didnt_understand" });
+      return fallback();
+    }
+    switch (intent.intent) {
+      case "off_topic":
+        say({ key: "off_topic" });
+        return fallback();
+      case "greeting":
+      case "help":
+        if (intent.intent === "help") say({ key: "help" });
+        return serviceMenu();
+      case "my_bookings":
+        return listBookings();
+      case "cancel":
+        return startCancel();
+      case "book": {
+        const serviceId = intent.serviceId ?? base.serviceId;
+        const timePreference = intent.timePreference ?? base.timePreference;
+        const professionalId = intent.professionalId ?? base.professionalId;
+        if (intent.dateIssue) say({ key: "date_issue", reason: intent.dateIssue });
+        const date = intent.dateIssue ? undefined : (intent.date ?? base.date);
+        if (!serviceId) return serviceMenu({ date, timePreference });
+        if (!date) return askDate(serviceId, { professionalId, timePreference });
+        return showSlots(serviceId, date, { professionalId, timePreference });
+      }
+    }
+  };
+
+  // ---------- comandos globais ----------
+
+  if (RESET.has(cmd)) {
+    if (!customer.name) {
+      say({ key: "welcome_new" });
+      return done({ step: "awaiting_name" });
+    }
+    if (cmd !== "/start") say({ key: "reset" });
+    return serviceMenu();
+  }
+  if (HELP.has(cmd)) {
+    say({ key: "help" });
+    return done(state);
+  }
+  if (state.step !== "awaiting_confirmation" && CANCEL.has(cmd)) return startCancel();
+  if (MY_BOOKINGS.has(cmd)) return listBookings();
+
+  // Cliente novo: o nome vem antes de tudo.
+  if (!customer.name && state.step !== "awaiting_name") {
+    say({ key: "welcome_new" });
+    return done({ step: "awaiting_name" });
+  }
+
+  // ---------- etapas ----------
+
+  switch (state.step) {
+    case "idle": {
+      const idx = pickIndex(cmd, profile.services.length);
+      if (idx !== null) return askDate(profile.services[idx]!.id);
+      const intent = await interpret();
+      if (!intent) return serviceMenu();
+      return applyIntent(intent, {}, () => serviceMenu());
+    }
+
+    case "awaiting_name": {
+      const name = sanitizeName(text);
+      if (!name) {
+        say({ key: "invalid_name" });
+        return done(state);
+      }
+      await ports.customers.setName(customer.id, name);
+      customer.name = name;
+      return serviceMenu();
+    }
+
+    case "awaiting_service": {
+      const idx = pickIndex(cmd, profile.services.length);
+      if (idx !== null) {
+        const serviceId = profile.services[idx]!.id;
+        if (state.date) return showSlots(serviceId, state.date, { timePreference: state.timePreference });
+        return askDate(serviceId, { timePreference: state.timePreference });
+      }
+      const s = state;
+      return applyIntent(await interpret(), { date: s.date, timePreference: s.timePreference }, () =>
+        serviceMenu({ date: s.date, timePreference: s.timePreference }),
+      );
+    }
+
+    case "awaiting_date": {
+      const s = state;
+      const idx = pickIndex(cmd, s.dates.length);
+      if (idx !== null) {
+        return showSlots(s.serviceId, s.dates[idx]!, {
+          professionalId: s.professionalId,
+          timePreference: s.timePreference,
+        });
+      }
+      return applyIntent(
+        await interpret(),
+        { serviceId: s.serviceId, timePreference: s.timePreference, professionalId: s.professionalId },
+        () => askDate(s.serviceId, { professionalId: s.professionalId, timePreference: s.timePreference }),
+      );
+    }
+
+    case "awaiting_slot": {
+      const s = state;
+      const idx = pickIndex(cmd, s.slots.length);
+      if (idx !== null) {
+        const slot = s.slots[idx]!;
+        say({ key: "confirm", serviceId: s.serviceId, start: slot.start, professionalId: slot.professionalId });
+        return done({
+          step: "awaiting_confirmation",
+          serviceId: s.serviceId,
+          date: s.date,
+          start: slot.start,
+          professionalId: slot.professionalId,
+        });
+      }
+      return applyIntent(
+        await interpret(),
+        { serviceId: s.serviceId, date: s.date, professionalId: s.professionalId },
+        () => {
+          say({ key: "slot_menu", date: s.date, starts: s.slots.map((x) => x.start) });
+          return done(s);
+        },
+      );
+    }
+
+    case "awaiting_confirmation": {
+      const s = state;
+      if (YES.has(cmd)) {
+        const service = findService(profile, s.serviceId);
+        if (!service) return serviceMenu();
+        const start = new Date(s.start);
+        const end = new Date(start.getTime() + service.durationMinutes * 60000);
+        const blockedUntil = new Date(end.getTime() + service.bufferMinutes * 60000);
+        // O horário pode ter passado da antecedência mínima enquanto o cliente decidia.
+        if (start.getTime() < now.getTime() + profile.rules.minNoticeMinutes * 60000) {
+          say({ key: "slot_taken" });
+          return showSlots(s.serviceId, s.date, { professionalId: s.professionalId });
+        }
+        try {
+          await ports.bookings.create({
+            businessId: profile.id,
+            customerId: customer.id,
+            serviceId: s.serviceId,
+            professionalId: s.professionalId,
+            start,
+            end,
+            blockedUntil,
+          });
+        } catch (e) {
+          if (e instanceof SlotTakenError) {
+            say({ key: "slot_taken" });
+            return showSlots(s.serviceId, s.date);
+          }
+          throw e;
+        }
+        say({ key: "booked", serviceId: s.serviceId, start: s.start, professionalId: s.professionalId });
+        return done({ step: "idle" });
+      }
+      if (NO.has(cmd) || CANCEL.has(cmd)) {
+        say({ key: "booking_aborted" });
+        return done({ step: "idle" });
+      }
+      say({ key: "confirm", serviceId: s.serviceId, start: s.start, professionalId: s.professionalId });
+      return done(s);
+    }
+
+    case "awaiting_cancel_choice": {
+      const s = state;
+      const idx = pickIndex(cmd, s.bookings.length);
+      if (idx === null) {
+        say({ key: "invalid_option" });
+        say({ key: "cancel_menu", bookings: s.bookings });
+        return done(s);
+      }
+      const b = s.bookings[idx]!;
+      const hoursLeft = (new Date(b.start).getTime() - now.getTime()) / 3600000;
+      if (hoursLeft < profile.rules.cancelUntilHoursBefore) {
+        say({ key: "cancel_too_late", hours: profile.rules.cancelUntilHoursBefore });
+        return done({ step: "idle" });
+      }
+      const ok = await ports.bookings.cancel(profile.id, customer.id, b.id);
+      say(ok ? { key: "cancelled", start: b.start } : { key: "no_bookings" });
+      return done({ step: "idle" });
+    }
+  }
+}
