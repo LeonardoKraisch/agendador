@@ -67,6 +67,8 @@ export const BusinessProfileSchema = z
     timezone: z.string().min(1),
     locale: z.enum(["pt-BR", "en"]),
     currency: z.string().length(3).default("BRL"),
+    /** Exemplo de pedido em texto livre mostrado ao cliente, ex.: "corte amanhã à tarde". */
+    exampleRequest: z.string().min(3).max(60).optional(),
     hours: weeklyHours,
     closedDates: z.array(isoDate).default([]),
     slotStepMinutes: z.number().int().min(5).max(120).default(30),

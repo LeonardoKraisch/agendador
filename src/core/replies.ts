@@ -69,6 +69,10 @@ function formatters(p: BusinessProfile): Fmt {
  * As escolhas vão como opções (botões no web e no Telegram), não como lista numerada no texto.
  * O valor continua sendo o número: quem digitar "2" ainda é atendido, sem passar pela IA.
  */
+/** Exemplo do perfil ou, na falta dele, o primeiro serviço + quando. */
+const example = (p: BusinessProfile, when: string) =>
+  p.exampleRequest ?? `${p.services[0]!.name.toLocaleLowerCase(p.locale)} ${when}`;
+
 const asOptions = (items: string[]): Option[] =>
   items.map((label, i) => ({ label, value: String(i + 1) }));
 
@@ -83,7 +87,7 @@ const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       return { text: "Não consegui entender seu nome. Pode escrever só o nome, sem números ou símbolos?" };
     case "service_menu":
       return {
-        text: `${r.name ? `Olá, ${r.name}! ` : ""}Qual serviço você quer agendar? Escolha abaixo ou escreva, por exemplo: "corte amanhã à tarde".`,
+        text: `${r.name ? `Olá, ${r.name}! ` : ""}Qual serviço você quer agendar? Escolha abaixo ou escreva, por exemplo: "${example(p, "amanhã à tarde")}".`,
         options: asOptions(services),
       };
     case "ask_date": {
@@ -182,7 +186,7 @@ const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       return { text: "I couldn't read your name. Please type just your name, without numbers or symbols." };
     case "service_menu":
       return {
-        text: `${r.name ? `Hi, ${r.name}! ` : ""}Which service would you like to book? Pick one below or type something like "haircut tomorrow afternoon".`,
+        text: `${r.name ? `Hi, ${r.name}! ` : ""}Which service would you like to book? Pick one below or type something like "${example(p, "tomorrow afternoon")}".`,
         options: asOptions(services),
       };
     case "ask_date": {
