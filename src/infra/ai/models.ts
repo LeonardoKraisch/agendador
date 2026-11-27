@@ -24,7 +24,8 @@ export const DEFAULT_FALLBACK_MODEL = "openai/gpt-oss-20b";
  */
 function googleOptions(modelId: string): ProviderOptions | undefined {
   const major = Number(/^gemini-(\d+)/.exec(modelId)?.[1] ?? 0);
-  if (major >= 3) return { google: { thinkingConfig: { thinkingLevel: "minimal" } } };
+  // "low" é o menor nível aceito por todos os Gemini 3+ ("minimal" é recusado em alguns, como o 3.8 Flash).
+  if (major >= 3) return { google: { thinkingConfig: { thinkingLevel: "low" } } };
   if (/^gemini-2\.5-flash/.test(modelId)) return { google: { thinkingConfig: { thinkingBudget: 0 } } };
   return undefined;
 }
