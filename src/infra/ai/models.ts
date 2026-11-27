@@ -5,7 +5,9 @@ import type { generateText, LanguageModel } from "ai";
 export type ModelConfig = {
   googleApiKey?: string;
   groqApiKey?: string;
+  /** Um ou mais modelos Google, separados por vírgula, em ordem de preferência. */
   primaryModel: string;
+  /** Um ou mais modelos Groq, separados por vírgula, tentados depois dos Google. */
   fallbackModel: string;
 };
 
@@ -14,7 +16,8 @@ export type ProviderOptions = NonNullable<Parameters<typeof generateText>[0]["pr
 
 export type LabeledModel = { label: string; model: LanguageModel; providerOptions?: ProviderOptions };
 
-export const DEFAULT_PRIMARY_MODEL = "gemini-3.8-flash";
+// O segundo modelo Google entra quando o primeiro está sobrecarregado (503) ou indisponível.
+export const DEFAULT_PRIMARY_MODEL = "gemini-3.8-flash,gemini-3.5-flash-lite";
 export const DEFAULT_FALLBACK_MODEL = "openai/gpt-oss-20b";
 
 /**
@@ -34,22 +37,22 @@ function groqOptions(modelId: string): ProviderOptions | undefined {
   return /gpt-oss/.test(modelId) ? { groq: { reasoningEffort: "low" } } : undefined;
 }
 
-/** Modelos em ordem de preferência; só entram os que têm chave configurada. */
+const ids = (list: string) => list.split(",").map((s) => s.trim()).filter(Boolean);
+
+/** Modelos em ordem de preferência; só entram os provedores que têm chave configurada. */
 export function buildModels(c: ModelConfig): LabeledModel[] {
   const out: LabeledModel[] = [];
   if (c.googleApiKey) {
-    out.push({
-      label: `google:${c.primaryModel}`,
-      model: createGoogleGenerativeAI({ apiKey: c.googleApiKey })(c.primaryModel),
-      providerOptions: googleOptions(c.primaryModel),
-    });
+    const google = createGoogleGenerativeAI({ apiKey: c.googleApiKey });
+    for (const id of ids(c.primaryModel)) {
+      out.push({ label: `google:${id}`, model: google(id), providerOptions: googleOptions(id) });
+    }
   }
   if (c.groqApiKey) {
-    out.push({
-      label: `groq:${c.fallbackModel}`,
-      model: createGroq({ apiKey: c.groqApiKey })(c.fallbackModel),
-      providerOptions: groqOptions(c.fallbackModel),
-    });
+    const groq = createGroq({ apiKey: c.groqApiKey });
+    for (const id of ids(c.fallbackModel)) {
+      out.push({ label: `groq:${id}`, model: groq(id), providerOptions: groqOptions(id) });
+    }
   }
   return out;
 }
