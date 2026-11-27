@@ -24,7 +24,12 @@ export type Env = z.infer<typeof EnvSchema>;
 let cached: Env | undefined;
 export function env(): Env {
   if (!cached) {
-    const parsed = EnvSchema.safeParse(process.env);
+    // Variável vazia ("") conta como não definida: evita que um placeholder
+    // em branco no .env quebre validações como min(24) ou o default.
+    const defined = Object.fromEntries(
+      Object.entries(process.env).filter(([, v]) => v !== undefined && v.trim() !== ""),
+    );
+    const parsed = EnvSchema.safeParse(defined);
     if (!parsed.success) {
       // Só os nomes das variáveis com problema; nunca os valores.
       const names = parsed.error.issues.map((i) => i.path.join(".")).join(", ");

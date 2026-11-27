@@ -17,3 +17,5 @@ const res = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
   }),
 });
 console.log(res.status, await res.text());
+
+export {};
