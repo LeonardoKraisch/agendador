@@ -1,6 +1,5 @@
-import { generateText, type LanguageModel, Output } from "ai";
-
-type LabeledModel = { label: string; model: LanguageModel };
+import { generateText, Output } from "ai";
+import type { LabeledModel } from "./models.ts";
 import { RawIntentSchema } from "../../core/intent.ts";
 import type { InterpreterPort } from "../../core/ports.ts";
 import { buildInterpreterPrompt } from "./prompt.ts";
@@ -22,7 +21,7 @@ export function createAiInterpreter(opts: InterpreterOptions): InterpreterPort {
     async interpret({ text, profile, now }) {
       const { system, prompt } = buildInterpreterPrompt(profile, now, text);
       let lastError: unknown;
-      for (const { label, model } of opts.models) {
+      for (const { label, model, providerOptions } of opts.models) {
         try {
           const { output } = await generateText({
             model,
@@ -33,6 +32,7 @@ export function createAiInterpreter(opts: InterpreterOptions): InterpreterPort {
             maxOutputTokens: 200,
             maxRetries: 0,
             abortSignal: AbortSignal.timeout(timeoutMs),
+            ...(providerOptions ? { providerOptions } : {}),
           });
           return output;
         } catch (error) {

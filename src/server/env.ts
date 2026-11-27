@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_FALLBACK_MODEL, DEFAULT_PRIMARY_MODEL } from "../infra/ai/models.ts";
 
 /** Configuração validada na inicialização: falta ou erro = falha rápida e clara. */
 const EnvSchema = z.object({
@@ -10,8 +11,8 @@ const EnvSchema = z.object({
 
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
-  AI_PRIMARY_MODEL: z.string().default("gemini-2.5-flash"),
-  AI_FALLBACK_MODEL: z.string().default("openai/gpt-oss-20b"),
+  AI_PRIMARY_MODEL: z.string().default(DEFAULT_PRIMARY_MODEL),
+  AI_FALLBACK_MODEL: z.string().default(DEFAULT_FALLBACK_MODEL),
   AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(20000).default(6000),
 
   TELEGRAM_BOT_TOKEN: z.string().optional(),
