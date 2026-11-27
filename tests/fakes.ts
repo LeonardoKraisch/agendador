@@ -101,9 +101,10 @@ export class MemoryStore implements AppStore {
   }
   async saveConversation(id: string, state: unknown, expected: number | null) {
     const cur = this.conversations.get(id);
-    if (expected === null ? cur : !cur || cur.version !== expected) return false;
-    this.conversations.set(id, { state, version: (cur?.version ?? -1) + 1 });
-    return true;
+    if (expected === null ? cur : !cur || cur.version !== expected) return null;
+    const version = (cur?.version ?? -1) + 1;
+    this.conversations.set(id, { state, version });
+    return version;
   }
   async hit(key: string, ws: Date, limit: number) {
     const k = `${key}|${ws.toISOString()}`;

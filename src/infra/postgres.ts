@@ -155,7 +155,7 @@ export class PostgresStore implements AppStore {
     return row ?? null;
   }
 
-  async saveConversation(customerId: string, state: unknown, expectedVersion: number | null): Promise<boolean> {
+  async saveConversation(customerId: string, state: unknown, expectedVersion: number | null): Promise<number | null> {
     const t = schema.conversations;
     if (expectedVersion === null) {
       const rows = await this.db
@@ -163,14 +163,14 @@ export class PostgresStore implements AppStore {
         .values({ customerId, state })
         .onConflictDoNothing()
         .returning({ v: t.version });
-      return rows.length > 0;
+      return rows[0]?.v ?? null;
     }
     const rows = await this.db
       .update(t)
       .set({ state, version: sql`${t.version} + 1`, updatedAt: new Date() })
       .where(and(eq(t.customerId, customerId), eq(t.version, expectedVersion)))
       .returning({ v: t.version });
-    return rows.length > 0;
+    return rows[0]?.v ?? null;
   }
 
   async hit(key: string, windowStart: Date, limit: number): Promise<boolean> {

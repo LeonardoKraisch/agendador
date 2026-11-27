@@ -12,8 +12,8 @@ export interface AppStore {
   markProcessed(businessId: string, channel: Channel, messageId: string): Promise<boolean>;
   upsertCustomer(businessId: string, channel: Channel, externalId: string): Promise<Customer>;
   loadConversation(customerId: string): Promise<{ state: unknown; version: number } | null>;
-  /** Grava se a versão bater; false se outra mensagem gravou antes. */
-  saveConversation(customerId: string, state: unknown, expectedVersion: number | null): Promise<boolean>;
+  /** Grava se a versão bater e devolve a nova versão; null se outra mensagem gravou antes. */
+  saveConversation(customerId: string, state: unknown, expectedVersion: number | null): Promise<number | null>;
   /** Conta um uso na janela; true se ainda está dentro do limite. */
   hit(key: string, windowStart: Date, limit: number): Promise<boolean>;
 }
@@ -46,10 +46,16 @@ export type IncomingMessage = {
   externalUserId: string;
   messageId: string;
   text: string;
+  /**
+   * Versão da conversa em que o botão clicado foi enviado (canais com botões persistentes,
+   * como o Telegram). Se a conversa já avançou, o clique é de uma mensagem antiga e é recusado.
+   */
+  optionsVersion?: number;
 };
 
 export type IncomingResult =
-  | { kind: "reply"; messages: OutgoingMessage[] }
+  /** `version`: versão da conversa depois desta resposta, para carimbar os botões enviados. */
+  | { kind: "reply"; messages: OutgoingMessage[]; version?: number }
   | { kind: "duplicate" }
   | { kind: "unknown_business" }
   | { kind: "channel_disabled" };
@@ -106,6 +112,11 @@ export async function handleIncoming(msg: IncomingMessage, deps: Deps): Promise<
   const saved = await store.loadConversation(customer.id);
   const state = parseState(saved?.state);
 
+  if (msg.optionsVersion !== undefined && msg.optionsVersion !== (saved?.version ?? -1)) {
+    log?.("stale_option", { businessId: profile.id, channel: msg.channel });
+    return { kind: "reply", messages: [render(profile, { key: "stale_option" })], version: saved?.version };
+  }
+
   const interpreter = deps.interpreter
     ? limitedInterpreter(
         deps.interpreter,
@@ -125,9 +136,9 @@ export async function handleIncoming(msg: IncomingMessage, deps: Deps): Promise<
       state,
       text: msg.text,
     });
-    const ok = await store.saveConversation(customer.id, result.state, saved ? saved.version : null);
-    if (!ok) log?.("state_conflict", { customerId: customer.id });
-    return { kind: "reply", messages: result.messages };
+    const version = await store.saveConversation(customer.id, result.state, saved ? saved.version : null);
+    if (version === null) log?.("state_conflict", { customerId: customer.id });
+    return { kind: "reply", messages: result.messages, version: version ?? undefined };
   } catch (error) {
     // Nunca expõe detalhes do erro ao cliente.
     log?.("handler_error", { message: error instanceof Error ? error.message : String(error) });

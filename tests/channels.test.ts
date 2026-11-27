@@ -32,9 +32,18 @@ test("telegram: grupos, bots, mídia e botões estranhos são ignorados", () => 
   assert.equal(parseTelegramUpdate("lixo"), null);
 });
 
-test("telegram: botão vira o número da opção", () => {
-  const r = parseTelegramUpdate({ update_id: 9, callback_query: { id: "cb1", data: "2", from: { id: 5 }, message: { chat: { id: 5, type: "private" } } } });
-  assert.deepEqual(r, { chatId: 5, userId: "5", messageId: "u9", text: "2", callbackQueryId: "cb1" });
+test("telegram: botão traz a versão da conversa e o número da opção", () => {
+  const cb = (data: string) => ({ update_id: 9, callback_query: { id: "cb1", data, from: { id: 5 }, message: { message_id: 77, chat: { id: 5, type: "private" } } } });
+  assert.deepEqual(parseTelegramUpdate(cb("3:2")), {
+    chatId: 5, userId: "5", messageId: "u9", text: "2", callbackQueryId: "cb1", callbackMessageId: 77, optionsVersion: 3,
+  });
+  // Sem versão, com sobra ou com outro formato: recusado.
+  for (const bad of ["2", "3:2:1", "x:2", "3:abc", "3:999"]) assert.equal(parseTelegramUpdate(cb(bad)), null, bad);
+});
+
+test("telegram: botões enviados carregam a versão", () => {
+  const body = toSendMessageBody(1, { text: "Escolha", options: [{ label: "09:00", value: "1" }] }, 4);
+  assert.deepEqual((body.reply_markup as { inline_keyboard: { callback_data: string }[][] }).inline_keyboard[0]![0]!.callback_data, "4:1");
 });
 
 test("telegram: texto puro e colunas conforme o tamanho do rótulo", () => {

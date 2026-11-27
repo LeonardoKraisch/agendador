@@ -35,6 +35,14 @@ export async function POST(req: NextRequest) {
   try {
     if (input.callbackQueryId) {
       await telegramCall(token, "answerCallbackQuery", { callback_query_id: input.callbackQueryId });
+      // Tira os botões da mensagem clicada, como o chat web faz com mensagens antigas.
+      if (input.callbackMessageId) {
+        await telegramCall(token, "editMessageReplyMarkup", {
+          chat_id: input.chatId,
+          message_id: input.callbackMessageId,
+          reply_markup: { inline_keyboard: [] },
+        }).catch(() => undefined);
+      }
     }
     const result = await handleIncoming(
       {
@@ -43,11 +51,14 @@ export async function POST(req: NextRequest) {
         externalUserId: input.userId,
         messageId: input.messageId,
         text: input.text,
+        optionsVersion: input.optionsVersion,
       },
       getDeps(),
     );
     if (result.kind === "reply") {
-      for (const m of result.messages) await telegramCall(token, "sendMessage", toSendMessageBody(input.chatId, m));
+      for (const m of result.messages) {
+        await telegramCall(token, "sendMessage", toSendMessageBody(input.chatId, m, result.version));
+      }
     }
   } catch (error) {
     log("telegram_error", { error: error instanceof Error ? error.message : "unknown" });

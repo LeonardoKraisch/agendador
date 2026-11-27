@@ -35,7 +35,8 @@ export type Reply =
   | { key: "cancelled"; start: string }
   | { key: "cancel_too_late"; hours: number }
   | { key: "unavailable" }
-  | { key: "slow_down" };
+  | { key: "slow_down" }
+  | { key: "stale_option" };
 
 type Fmt = {
   date: (isoDate: string) => string;
@@ -172,6 +173,8 @@ const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       return { text: "Tive um problema agora. Tente de novo em alguns instantes." };
     case "slow_down":
       return { text: "Muitas mensagens em pouco tempo. Aguarde um minuto e tente de novo." };
+    case "stale_option":
+      return { text: "Esses botões são de uma mensagem anterior. Use os da última mensagem." };
   }
 };
 
@@ -266,6 +269,8 @@ const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       return { text: "Something went wrong. Please try again in a moment." };
     case "slow_down":
       return { text: "Too many messages in a short time. Please wait a minute and try again." };
+    case "stale_option":
+      return { text: "Those buttons are from an earlier message. Please use the ones in the latest message." };
   }
 };
 

@@ -96,3 +96,17 @@ test("clientes de canais diferentes são pessoas diferentes", async () => {
   await s.send("Bia");
   assert.match(s.textOf(await s.send("oi", { channel: "telegram" })), /seu nome/);
 });
+
+test("botão de mensagem antiga (Telegram) é recusado sem mudar a conversa", async () => {
+  const s = setup();
+  await s.send("oi");
+  const menu = await s.send("Bia");
+  assert.equal(menu.kind, "reply");
+  const v = menu.kind === "reply" ? menu.version! : -1;
+  // Clique válido: versão atual.
+  assert.match(s.textOf(await s.send("1", { optionsVersion: v })), /para qual dia/);
+  // Clique de novo no mesmo menu antigo: recusado, conversa segue no passo das datas.
+  assert.match(s.textOf(await s.send("2", { optionsVersion: v })), /mensagem anterior/);
+  assert.ok(s.logs.includes("stale_option"));
+  assert.match(s.textOf(await s.send("1")), /Horários livres/);
+});
