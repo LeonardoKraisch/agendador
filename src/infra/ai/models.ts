@@ -16,8 +16,9 @@ export type ProviderOptions = NonNullable<Parameters<typeof generateText>[0]["pr
 
 export type LabeledModel = { label: string; model: LanguageModel; providerOptions?: ProviderOptions };
 
-// O segundo modelo Google entra quando o primeiro está sobrecarregado (503) ou indisponível.
-export const DEFAULT_PRIMARY_MODEL = "gemini-3.8-flash,gemini-3.5-flash-lite";
+// Flash-Lite primeiro: classificar intenção não exige modelo maior, e ele é mais rápido
+// e tem cota gratuita maior. O segundo só entra se o primeiro falhar (503, 429, timeout).
+export const DEFAULT_PRIMARY_MODEL = "gemini-3.5-flash-lite,gemini-3.8-flash";
 export const DEFAULT_FALLBACK_MODEL = "openai/gpt-oss-20b";
 
 /**
