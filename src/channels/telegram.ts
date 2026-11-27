@@ -50,13 +50,16 @@ export function parseTelegramUpdate(raw: unknown): TelegramInput | null {
   return null;
 }
 
-/** Corpo do sendMessage: texto puro (sem parse_mode) e botões em linhas de 2. */
+/** Corpo do sendMessage: texto puro (sem parse_mode) e botões com colunas conforme o tamanho do rótulo. */
 export function toSendMessageBody(chatId: number, message: OutgoingMessage) {
   const body: Record<string, unknown> = { chat_id: chatId, text: message.text.slice(0, 4000) };
   if (message.options?.length) {
     const buttons = message.options.map((o) => ({ text: o.label.slice(0, 60), callback_data: o.value }));
     const rows = [];
-    for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
+    // Horários em três colunas, datas em duas, rótulos longos (serviços) um por linha.
+    const longest = Math.max(...message.options.map((o) => o.label.length));
+    const perRow = longest <= 6 ? 3 : longest <= 18 ? 2 : 1;
+    for (let i = 0; i < buttons.length; i += perRow) rows.push(buttons.slice(i, i + perRow));
     body.reply_markup = { inline_keyboard: rows };
   }
   return body;

@@ -65,13 +65,16 @@ function formatters(p: BusinessProfile): Fmt {
   };
 }
 
-const numbered = (items: string[]) => items.map((t, i) => `${i + 1}. ${t}`).join("\n");
+/**
+ * As escolhas vão como opções (botões no web e no Telegram), não como lista numerada no texto.
+ * O valor continua sendo o número: quem digitar "2" ainda é atendido, sem passar pela IA.
+ */
 const asOptions = (items: string[]): Option[] =>
   items.map((label, i) => ({ label, value: String(i + 1) }));
 
 const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
   const services = p.services.map(
-    (s) => `${s.name} (${s.durationMinutes} min, ${f.price(s.priceCents)})`,
+    (s) => `${s.name}, ${s.durationMinutes} min, ${f.price(s.priceCents)}`,
   );
   switch (r.key) {
     case "welcome_new":
@@ -80,13 +83,13 @@ const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       return { text: "Não consegui entender seu nome. Pode escrever só o nome, sem números ou símbolos?" };
     case "service_menu":
       return {
-        text: `${r.name ? `Olá, ${r.name}! ` : ""}Qual serviço você quer agendar?\n\n${numbered(services)}\n\nResponda com o número ou escreva, por exemplo: "corte amanhã à tarde".`,
-        options: asOptions(p.services.map((s) => s.name)),
+        text: `${r.name ? `Olá, ${r.name}! ` : ""}Qual serviço você quer agendar? Escolha abaixo ou escreva, por exemplo: "corte amanhã à tarde".`,
+        options: asOptions(services),
       };
     case "ask_date": {
       const labels = r.dates.map(f.date);
       return {
-        text: `${f.service(r.serviceId)}: para qual dia?\n\n${numbered(labels)}\n\nOu escreva a data, por exemplo: "sexta" ou "dia 12".`,
+        text: `${f.service(r.serviceId)}: para qual dia? Escolha abaixo ou escreva a data, por exemplo: "sexta" ou "dia 12".`,
         options: asOptions(labels),
       };
     }
@@ -106,14 +109,14 @@ const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
     case "slot_menu": {
       const labels = r.starts.map(f.time);
       return {
-        text: `Horários livres em ${f.date(r.date)}:\n\n${numbered(labels)}\n\nResponda com o número do horário.`,
+        text: `Horários livres em ${f.date(r.date)}. Escolha um:`,
         options: asOptions(labels),
       };
     }
     case "confirm": {
       const s = p.services.find((x) => x.id === r.serviceId);
       return {
-        text: `Confirma o agendamento?\n\n${f.service(r.serviceId)} com ${f.pro(r.professionalId)}\n${f.dateTime(r.start)}${s ? `\n${f.price(s.priceCents)}` : ""}\n\n1. Sim, confirmar\n2. Não`,
+        text: `Confirma o agendamento?\n\n${f.service(r.serviceId)} com ${f.pro(r.professionalId)}\n${f.dateTime(r.start)}${s ? `\n${f.price(s.priceCents)}` : ""}`,
         options: [
           { label: "Sim, confirmar", value: "1" },
           { label: "Não", value: "2" },
@@ -129,9 +132,9 @@ const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
     case "booking_aborted":
       return { text: 'Tudo bem, não agendei. Quando quiser, é só mandar "oi".' };
     case "invalid_option":
-      return { text: "Opção inválida. Responda com um dos números da lista." };
+      return { text: "Opção inválida. Escolha uma das opções acima." };
     case "didnt_understand":
-      return { text: "Não entendi. Pode responder com um dos números da lista?" };
+      return { text: "Não entendi. Pode escolher uma das opções acima?" };
     case "off_topic":
       return { text: `Só consigo ajudar com agendamentos de ${p.name}.` };
     case "help":
@@ -151,7 +154,7 @@ const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
     case "cancel_menu": {
       const labels = r.bookings.map((b) => `${f.service(b.serviceId)}, ${f.dateTime(b.start)}`);
       return {
-        text: `Qual agendamento você quer cancelar?\n\n${numbered(labels)}`,
+        text: "Qual agendamento você quer cancelar?",
         options: asOptions(labels),
       };
     }
@@ -170,7 +173,7 @@ const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
 
 const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
   const services = p.services.map(
-    (s) => `${s.name} (${s.durationMinutes} min, ${f.price(s.priceCents)})`,
+    (s) => `${s.name}, ${s.durationMinutes} min, ${f.price(s.priceCents)}`,
   );
   switch (r.key) {
     case "welcome_new":
@@ -179,13 +182,13 @@ const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       return { text: "I couldn't read your name. Please type just your name, without numbers or symbols." };
     case "service_menu":
       return {
-        text: `${r.name ? `Hi, ${r.name}! ` : ""}Which service would you like to book?\n\n${numbered(services)}\n\nReply with a number or type something like "haircut tomorrow afternoon".`,
-        options: asOptions(p.services.map((s) => s.name)),
+        text: `${r.name ? `Hi, ${r.name}! ` : ""}Which service would you like to book? Pick one below or type something like "haircut tomorrow afternoon".`,
+        options: asOptions(services),
       };
     case "ask_date": {
       const labels = r.dates.map(f.date);
       return {
-        text: `${f.service(r.serviceId)}: which day?\n\n${numbered(labels)}\n\nOr type a date, like "Friday" or "the 12th".`,
+        text: `${f.service(r.serviceId)}: which day? Pick one below or type a date, like "Friday" or "the 12th".`,
         options: asOptions(labels),
       };
     }
@@ -205,14 +208,14 @@ const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
     case "slot_menu": {
       const labels = r.starts.map(f.time);
       return {
-        text: `Free times on ${f.date(r.date)}:\n\n${numbered(labels)}\n\nReply with the number of the time.`,
+        text: `Free times on ${f.date(r.date)}. Pick one:`,
         options: asOptions(labels),
       };
     }
     case "confirm": {
       const s = p.services.find((x) => x.id === r.serviceId);
       return {
-        text: `Confirm this booking?\n\n${f.service(r.serviceId)} with ${f.pro(r.professionalId)}\n${f.dateTime(r.start)}${s ? `\n${f.price(s.priceCents)}` : ""}\n\n1. Yes, confirm\n2. No`,
+        text: `Confirm this booking?\n\n${f.service(r.serviceId)} with ${f.pro(r.professionalId)}\n${f.dateTime(r.start)}${s ? `\n${f.price(s.priceCents)}` : ""}`,
         options: [
           { label: "Yes, confirm", value: "1" },
           { label: "No", value: "2" },
@@ -228,9 +231,9 @@ const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
     case "booking_aborted":
       return { text: 'No problem, nothing was booked. Say "hi" whenever you like.' };
     case "invalid_option":
-      return { text: "Invalid option. Reply with one of the numbers on the list." };
+      return { text: "Invalid option. Please pick one of the options above." };
     case "didnt_understand":
-      return { text: "I didn't get that. Could you reply with one of the numbers?" };
+      return { text: "I didn't get that. Could you pick one of the options above?" };
     case "off_topic":
       return { text: `I can only help with bookings at ${p.name}.` };
     case "help":
@@ -249,7 +252,7 @@ const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       };
     case "cancel_menu": {
       const labels = r.bookings.map((b) => `${f.service(b.serviceId)}, ${f.dateTime(b.start)}`);
-      return { text: `Which booking do you want to cancel?\n\n${numbered(labels)}`, options: asOptions(labels) };
+      return { text: "Which booking do you want to cancel?", options: asOptions(labels) };
     }
     case "cancelled":
       return { text: `Cancelled: your booking on ${f.dateTime(r.start)}.` };

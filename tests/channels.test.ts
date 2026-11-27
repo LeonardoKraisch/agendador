@@ -37,8 +37,12 @@ test("telegram: botão vira o número da opção", () => {
   assert.deepEqual(r, { chatId: 5, userId: "5", messageId: "u9", text: "2", callbackQueryId: "cb1" });
 });
 
-test("telegram: resposta em texto puro com botões em linhas de 2", () => {
-  const body = toSendMessageBody(1, { text: "Escolha", options: [{ label: "A", value: "1" }, { label: "B", value: "2" }, { label: "C", value: "3" }] });
-  assert.equal(body.parse_mode, undefined);
-  assert.deepEqual((body.reply_markup as { inline_keyboard: unknown[][] }).inline_keyboard.map((r) => r.length), [2, 1]);
+test("telegram: texto puro e colunas conforme o tamanho do rótulo", () => {
+  const rows = (labels: string[]) =>
+    (toSendMessageBody(1, { text: "Escolha", options: labels.map((label, i) => ({ label, value: String(i + 1) })) })
+      .reply_markup as { inline_keyboard: unknown[][] }).inline_keyboard.map((r) => r.length);
+  assert.equal(toSendMessageBody(1, { text: "x" }).parse_mode, undefined);
+  assert.deepEqual(rows(["09:00", "09:30", "10:00", "10:30"]), [3, 1]);
+  assert.deepEqual(rows(["sex., 27/11", "sáb., 28/11", "ter., 01/12"]), [2, 1]);
+  assert.deepEqual(rows(["Corte, 30 min, R$ 45,00", "Barba, 30 min, R$ 35,00"]), [1, 1]);
 });

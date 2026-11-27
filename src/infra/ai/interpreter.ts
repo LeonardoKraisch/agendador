@@ -1,11 +1,13 @@
 import { generateText, type LanguageModel, Output } from "ai";
+
+type LabeledModel = { label: string; model: LanguageModel };
 import { RawIntentSchema } from "../../core/intent.ts";
 import type { InterpreterPort } from "../../core/ports.ts";
 import { buildInterpreterPrompt } from "./prompt.ts";
 
 export type InterpreterOptions = {
   /** Modelos em ordem de preferência; o seguinte só é tentado se o anterior falhar. */
-  models: LanguageModel[];
+  models: LabeledModel[];
   timeoutMs?: number;
   log?: (event: string, data: Record<string, unknown>) => void;
 };
@@ -20,7 +22,7 @@ export function createAiInterpreter(opts: InterpreterOptions): InterpreterPort {
     async interpret({ text, profile, now }) {
       const { system, prompt } = buildInterpreterPrompt(profile, now, text);
       let lastError: unknown;
-      for (const [index, model] of opts.models.entries()) {
+      for (const { label, model } of opts.models) {
         try {
           const { output } = await generateText({
             model,
@@ -35,13 +37,25 @@ export function createAiInterpreter(opts: InterpreterOptions): InterpreterPort {
           return output;
         } catch (error) {
           lastError = error;
-          opts.log?.("ai_model_failed", {
-            index,
-            error: error instanceof Error ? error.name : "unknown",
-          });
+          opts.log?.("ai_model_failed", { model: label, ...describeError(error) });
         }
       }
       throw lastError ?? new Error("no_models_configured");
     },
+  };
+}
+
+/**
+ * Resumo do erro para log: tipo, status HTTP e mensagem curta do provedor.
+ * Não inclui o texto do cliente nem a resposta do modelo.
+ */
+export function describeError(error: unknown): Record<string, unknown> {
+  if (!(error instanceof Error)) return { error: "unknown" };
+  const e = error as Error & { statusCode?: number; finishReason?: string; cause?: unknown };
+  return {
+    error: e.name,
+    status: e.statusCode,
+    finishReason: e.finishReason,
+    message: e.message.slice(0, 300),
   };
 }

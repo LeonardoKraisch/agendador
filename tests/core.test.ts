@@ -127,7 +127,10 @@ function setup(interpreter?: ScriptedInterpreter, profile = barber) {
   const send = async (text: string) => {
     const r = await handleMessage({ profile, ports, customer, state, text });
     state = r.state;
-    return r.messages.map((m) => m.text).join("\n---\n");
+    // Opções aparecem como "[valor] rótulo", uma por linha, para os testes conferirem os botões.
+    return r.messages
+      .map((m) => [m.text, ...(m.options ?? []).map((o) => `[${o.value}] ${o.label}`)].join("\n"))
+      .join("\n---\n");
   };
   return { send, bookings, customer, get state() { return state; } };
 }
@@ -150,7 +153,7 @@ test("IA leva direto aos horários filtrados", async () => {
   s.customer.name = "Ana";
   const out = await s.send("quero cortar amanhã depois das 17h");
   assert.match(out, /Horários livres em sex/);
-  assert.match(out, /1\. 17:00\n2\. 17:30\n3\. 18:00\n4\. 18:30$/m);
+  assert.match(out, /\[1\] 17:00\n\[2\] 17:30\n\[3\] 18:00\n\[4\] 18:30$/m);
 });
 
 test("texto da IA nunca chega ao cliente", async () => {
@@ -207,7 +210,7 @@ test("cancelamento só enxerga os agendamentos do próprio cliente", async () =>
   await mk("outro", "10:00");
   await mk("c1", "15:00");
   const menu = await s.send("cancelar");
-  assert.match(menu, /1\. Corte, sex\., 27\/11, 15:00/);
+  assert.match(menu, /\[1\] Corte, sex\., 27\/11, 15:00/);
   assert.ok(!menu.includes("10:00"));
   assert.match(await s.send("1"), /Cancelado/);
   assert.equal(s.bookings.rows.find((r) => r.customerId === "outro")!.cancelled, false);

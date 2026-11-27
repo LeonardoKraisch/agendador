@@ -26,9 +26,16 @@ body { margin: 0; }
 .bubble.bot { align-self: flex-start; background: var(--bot); border: 1px solid var(--line); }
 .bubble.user { align-self: flex-end; background: var(--user); color: var(--brand-ink); }
 .typing { color: var(--quiet); font-style: italic; }
-.options { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; }
-.options button { border: 1px solid var(--brand); background: #fff; color: var(--brand); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
-.options button:hover:not(:disabled) { background: var(--brand); color: var(--brand-ink); }
+.msg { display: flex; flex-direction: column; gap: 6px; max-width: 80%; }
+.msg.bot { align-self: flex-start; }
+.msg.user { align-self: flex-end; align-items: flex-end; }
+.msg .bubble { max-width: 100%; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice { border: 1px solid var(--brand); background: #fff; color: var(--brand); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.choice:hover:not(:disabled) { background: var(--brand); color: var(--brand-ink); }
+.choice:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.choice:disabled { cursor: default; border-color: var(--line); color: var(--quiet); background: transparent; }
+.choice.chosen:disabled { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
 .composer { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .composer input { flex: 1; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
 .composer button { padding: 10px 16px; border: 0; border-radius: 8px; background: var(--brand); color: var(--brand-ink); font: inherit; cursor: pointer; }
