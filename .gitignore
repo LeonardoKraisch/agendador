@@ -21,3 +21,4 @@ next-env.d.ts
 .vercel
 *.tsbuildinfo
 _to_delete/
+eval-report.md

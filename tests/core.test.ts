@@ -275,3 +275,21 @@ test("horário digitado é lido sem IA, e hora ambígua segue o expediente", asy
   assert.match(out, /Horários livres/);
   assert.equal(s.state.step, "awaiting_slot");
 });
+
+test("horário exato livre vai direto para a confirmação", async () => {
+  const ai = new ScriptedInterpreter(() => raw({ intent: "book", serviceId: "corte", date: "2026-11-27", timePreference: { kind: "at", time: "15:00" } }));
+  const s = setup(ai);
+  s.customer.name = "Ana";
+  assert.match(await s.send("corte sexta às 3 da tarde"), /Confirma o agendamento\?[\s\S]*15:00/);
+  assert.equal(s.state.step, "awaiting_confirmation");
+});
+
+test("horário exato fora da grade mostra os vizinhos", async () => {
+  const ai = new ScriptedInterpreter(() => raw({ intent: "book", serviceId: "corte", date: "2026-11-27", timePreference: { kind: "at", time: "16:45" } }));
+  const s = setup(ai);
+  s.customer.name = "Ana";
+  const out = await s.send("corte sexta 16h45");
+  assert.match(out, /Não tenho 16:45 livre/);
+  assert.match(out, /\[15:30\] 15:30\n\[16:00\][\s\S]*\[18:00\] 18:00$/m);
+  assert.doesNotMatch(out, /\[09:00\]|\[18:30\]/);
+});

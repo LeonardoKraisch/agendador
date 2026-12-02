@@ -12,6 +12,7 @@
     "db:sync-profiles": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/sync-profiles.ts",
     "telegram:webhook": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/telegram-set-webhook.ts",
     "ai:check": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/ai-check.ts",
+    "ai:eval": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/eval.ts",
     "db:studio": "drizzle-kit studio"
   },
   "keywords": [

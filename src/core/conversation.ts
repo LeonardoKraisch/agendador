@@ -10,7 +10,7 @@ import {
   type TimePreference,
 } from "./availability.ts";
 import { type Intent, validateIntent } from "./intent.ts";
-import { type BusinessProfile, findService } from "./profile.ts";
+import { type BusinessProfile, findService, toMinutes } from "./profile.ts";
 import { type Ports, SlotTakenError } from "./ports.ts";
 import { type OutgoingMessage, type Reply, render } from "./replies.ts";
 import { localTime } from "./time.ts";
@@ -160,8 +160,21 @@ export async function handleMessage(params: {
     if (opts.timePreference) {
       const pref = disambiguatePreference(opts.timePreference, openingMinute(profile, date));
       const filtered = filterByPreference(all, pref, profile.timezone, localTime);
+      if (pref.kind === "at" && filtered.length === 1) {
+        // Pediu um horário exato e ele está livre: vai direto para a confirmação.
+        const slot = filtered[0]!;
+        const professionalId = opts.professionalId ?? slot.professionalIds[0]!;
+        say({ key: "confirm", serviceId, start: slot.start.toISOString(), professionalId });
+        return done({ step: "awaiting_confirmation", serviceId, date, start: slot.start.toISOString(), professionalId });
+      }
       if (filtered.length > 0) shown = filtered;
-      else say({ key: "no_slots_in_period", date });
+      else if (pref.kind === "at") {
+        // Horário exato indisponível: mostra os mais próximos (até 1h30 antes ou depois).
+        const target = toMinutes(pref.time);
+        const near = all.filter((x) => Math.abs(toMinutes(localTime(x.start, profile.timezone)) - target) <= 90);
+        say({ key: "time_unavailable", date, time: pref.time });
+        if (near.length > 0) shown = near;
+      } else say({ key: "no_slots_in_period", date });
     }
     shown = shown.slice(0, MAX_SLOTS_SHOWN);
     const slots = shown.map((s) => ({
