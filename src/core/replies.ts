@@ -36,7 +36,8 @@ export type Reply =
   | { key: "cancel_too_late"; hours: number }
   | { key: "unavailable" }
   | { key: "slow_down" }
-  | { key: "stale_option" };
+  | { key: "stale_option" }
+  | { key: "time_unavailable"; date: string; time: string };
 
 type Fmt = {
   date: (isoDate: string) => string;
@@ -113,9 +114,10 @@ const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       return { text: `Nesse período não tenho horários em ${f.date(r.date)}. Estes estão livres no dia:` };
     case "slot_menu": {
       const labels = r.starts.map(f.time);
+      // O botão envia o próprio horário: "18:00" não se confunde com a posição na lista.
       return {
         text: `Horários livres em ${f.date(r.date)}. Escolha um:`,
-        options: asOptions(labels),
+        options: labels.map((l) => ({ label: l, value: l })),
       };
     }
     case "confirm": {
@@ -175,6 +177,8 @@ const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       return { text: "Muitas mensagens em pouco tempo. Aguarde um minuto e tente de novo." };
     case "stale_option":
       return { text: "Esses botões são de uma mensagem anterior. Use os da última mensagem." };
+    case "time_unavailable":
+      return { text: `Não tenho ${r.time} livre em ${f.date(r.date)}.` };
   }
 };
 
@@ -216,7 +220,7 @@ const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       const labels = r.starts.map(f.time);
       return {
         text: `Free times on ${f.date(r.date)}. Pick one:`,
-        options: asOptions(labels),
+        options: labels.map((l) => ({ label: l, value: l })),
       };
     }
     case "confirm": {
@@ -271,6 +275,8 @@ const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       return { text: "Too many messages in a short time. Please wait a minute and try again." };
     case "stale_option":
       return { text: "Those buttons are from an earlier message. Please use the ones in the latest message." };
+    case "time_unavailable":
+      return { text: `${r.time} isn't free on ${f.date(r.date)}.` };
   }
 };
 

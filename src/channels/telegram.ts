@@ -40,7 +40,7 @@ export function parseTelegramUpdate(raw: unknown): TelegramInput | null {
 
   const cb = u.callback_query;
   // callback_data = "<versão>:<opção>"; só dígitos, nada além disso é aceito.
-  const data = typeof cb?.data === "string" ? /^(\d{1,9}):(\d{1,2})$/.exec(cb.data) : null;
+  const data = typeof cb?.data === "string" ? /^(\d{1,9}):(\d{1,2}|\d{2}:\d{2})$/.exec(cb.data) : null;
   if (cb && typeof cb.id === "string" && data
       && cb.message?.chat?.type === "private" && typeof cb.message.chat.id === "number"
       && typeof cb.from?.id === "number" && !cb.from.is_bot) {

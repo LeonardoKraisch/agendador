@@ -127,3 +127,54 @@ export function filterByPreference(
     }
   });
 }
+
+/** Minuto (local) em que o primeiro profissional começa a atender na data; null se fechado. */
+export function openingMinute(profile: BusinessProfile, date: string): number | null {
+  const weekday = weekdayOf(date);
+  let first: number | null = null;
+  for (const p of profile.professionals) {
+    for (const i of (p.hours ?? profile.hours)[weekday]) {
+      const m = toMinutes(i.open);
+      if (first === null || m < first) first = m;
+    }
+  }
+  return first;
+}
+
+/**
+ * "às 6" num lugar que abre às 9 só pode ser 18h. Horas de 1 a 11 anteriores à abertura
+ * do dia viram tarde/noite (+12h). Quem disse "6 da manhã" já chega aqui como 06:00 e,
+ * se o lugar estiver fechado, simplesmente não encontra horário.
+ */
+export function toBusinessHour(hhmm: string, opening: number | null): string {
+  const [h, m] = hhmm.split(":").map(Number) as [number, number];
+  if (opening === null || h < 1 || h > 11 || h * 60 + m >= opening) return hhmm;
+  return `${String(h + 12).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+export function disambiguatePreference(pref: TimePreference, opening: number | null): TimePreference {
+  if (pref.kind === "at" || pref.kind === "after" || pref.kind === "before") {
+    return { ...pref, time: toBusinessHour(pref.time, opening) };
+  }
+  return pref;
+}
+
+/**
+ * Lê um horário escrito pelo cliente, sem IA: "18", "18h", "18:30", "18h30", "às 6",
+ * "6 da tarde", "meio dia". Recebe o texto já normalizado (minúsculo, sem acento).
+ * Devolve "HH:MM" ou null. "da tarde"/"da noite" somam 12h; a ambiguidade restante
+ * ("às 6") é resolvida depois pelo horário de abertura.
+ */
+export function parseClockTime(folded: string): string | null {
+  const t = folded.replace(/[.!?]+$/, "").trim();
+  if (/^(?:(?:as|a|pras?|para as)\s+)?meio[ -]?dia$/.test(t)) return "12:00";
+  const m =
+    /^(?:(?:as|a|pras?|para as)\s+)?(\d{1,2})(?:\s*(?::|h)\s*(\d{2}))?\s*(?:h|hs|hrs?|horas?)?(?:\s+(?:da|de)\s+(manha|tarde|noite))?$/.exec(t);
+  if (!m) return null;
+  let h = Number(m[1]);
+  const min = m[2] ? Number(m[2]) : 0;
+  if (h > 23 || min > 59) return null;
+  if ((m[3] === "tarde" || m[3] === "noite") && h >= 1 && h <= 11) h += 12;
+  if (m[3] === "manha" && h === 12) return null;
+  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+}

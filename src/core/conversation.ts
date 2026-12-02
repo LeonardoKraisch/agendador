@@ -1,7 +1,11 @@
 import { z } from "zod";
 import {
   computeSlots,
+  disambiguatePreference,
   filterByPreference,
+  openingMinute,
+  parseClockTime,
+  toBusinessHour,
   upcomingOpenDates,
   type TimePreference,
 } from "./availability.ts";
@@ -154,7 +158,8 @@ export async function handleMessage(params: {
     }
     let shown = all;
     if (opts.timePreference) {
-      const filtered = filterByPreference(all, opts.timePreference, profile.timezone, localTime);
+      const pref = disambiguatePreference(opts.timePreference, openingMinute(profile, date));
+      const filtered = filterByPreference(all, pref, profile.timezone, localTime);
       if (filtered.length > 0) shown = filtered;
       else say({ key: "no_slots_in_period", date });
     }
@@ -320,9 +325,28 @@ export async function handleMessage(params: {
 
     case "awaiting_slot": {
       const s = state;
-      const idx = pickIndex(cmd, s.slots.length);
-      if (idx !== null) {
-        const slot = s.slots[idx]!;
+      // Horário escrito ("18", "às 6", "18h30") ou valor do botão ("18:00"): regra fixa, sem IA.
+      // Número solto aqui é sempre hora: a lista não mostra posições.
+      const written = parseClockTime(cmd);
+      let slot: { start: string; professionalId: string } | undefined;
+      if (written) {
+        const wanted = toBusinessHour(written, openingMinute(profile, s.date));
+        const at = (iso: string) => localTime(new Date(iso), profile.timezone) === wanted;
+        slot = s.slots.find((x) => at(x.start));
+        if (!slot) {
+          // A lista mostra só os primeiros horários; o digitado pode estar livre mais tarde no dia.
+          const busy = await ports.bookings.busyBlocks(profile, s.date);
+          const free = computeSlots({ profile, serviceId: s.serviceId, date: s.date, busy, now, professionalId: s.professionalId })
+            .find((x) => at(x.start.toISOString()));
+          if (free) slot = { start: free.start.toISOString(), professionalId: s.professionalId ?? free.professionalIds[0]! };
+        }
+        if (!slot) {
+          say({ key: "time_unavailable", date: s.date, time: wanted });
+          say({ key: "slot_menu", date: s.date, starts: s.slots.map((x) => x.start) });
+          return done(s);
+        }
+      }
+      if (slot) {
         say({ key: "confirm", serviceId: s.serviceId, start: slot.start, professionalId: slot.professionalId });
         return done({
           step: "awaiting_confirmation",
