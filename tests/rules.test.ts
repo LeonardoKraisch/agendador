@@ -32,6 +32,13 @@ test("regras: preferências de horário", () => {
   assert.deepEqual(extractTimePreference(fold("fim da tarde")), { kind: "after", time: "16:00" });
   assert.deepEqual(extractTimePreference(fold("cedinho")), { kind: "period", period: "morning" });
   assert.deepEqual(extractTimePreference(fold("à noite")), { kind: "period", period: "evening" });
+  assert.deepEqual(extractTimePreference(fold("quinze pras cinco")), { kind: "at", time: "04:45" });
+  assert.deepEqual(extractTimePreference(fold("dez para as seis")), { kind: "at", time: "05:50" });
+  assert.deepEqual(extractTimePreference(fold("às duas da tarde")), { kind: "at", time: "14:00" });
+  assert.deepEqual(extractTimePreference(fold("às onze e meia")), { kind: "at", time: "11:30" });
+  assert.deepEqual(extractTimePreference(fold("depois das cinco")), { kind: "after", time: "05:00" });
+  assert.deepEqual(extractTimePreference(fold("meio dia e meia")), { kind: "at", time: "12:30" });
+  assert.equal(extractTimePreference(fold("uma barba")), null);
   assert.equal(extractTimePreference(fold("daqui a 3 dias")), null);
   assert.equal(extractTimePreference(fold("dia 24/12")), null);
 });

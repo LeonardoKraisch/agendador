@@ -326,3 +326,13 @@ test("data explícita: a regra corrige a IA que errou o dia da semana", async ()
   s.customer.name = "Ana";
   assert.match(await s.send("quero cortar o cabelo sexta à tarde"), /Horários livres em sex\., 27\/11/);
 });
+
+test("hora por extenso vence a leitura errada da IA", async () => {
+  // A IA leu "quinze" como 15h; a regra calcula 4h45 → 16h45 (a barbearia abre às 9h).
+  const ai = new ScriptedInterpreter(() => raw({ intent: "book", serviceId: "corte", date: "2026-11-27", timePreference: { kind: "at", time: "15:00" } }));
+  const s = setup(ai);
+  s.customer.name = "Ana";
+  const out = await s.send("quinze pras cinco amanhã, corte");
+  assert.match(out, /Não tenho 16:45 livre/);
+  assert.match(out, /\[16:30\][\s\S]*\[17:00\]/);
+});

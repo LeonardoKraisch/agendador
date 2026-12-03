@@ -93,8 +93,31 @@ export function extractDate(t: string, today: string): string | null {
   return null;
 }
 
-export function extractTimePreference(t: string): TimePreference | null {
-  const clock = String.raw`(\d{1,2}(?:\s*(?::|h)\s*\d{2})?(?:\s+e\s+meia)?\s*(?:h|hs|hrs?|horas?)?(?:\s+(?:da|de)\s+(?:manha|tarde|noite))?)`;
+const HOUR_WORDS: Record<string, number> = {
+  uma: 1, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
+};
+const MINUTE_WORDS: Record<string, number> = { cinco: 5, dez: 10, quinze: 15, vinte: 20, "vinte e cinco": 25 };
+
+/**
+ * Horas por extenso viram números: "quinze pras cinco" → "as 4:45" (a regra de expediente
+ * transforma em 16:45 se o lugar ainda não abriu às 4h45); "às duas da tarde" → "as 2 da tarde".
+ */
+function numeralizeClock(t: string): string {
+  const hourAlt = Object.keys(HOUR_WORDS).join("|");
+  const minAlt = Object.keys(MINUTE_WORDS).sort((a, b) => b.length - a.length).join("|");
+  return t
+    .replace(new RegExp(String.raw`\b(${minAlt}) (?:pras?|para as|para a) (${hourAlt}|\d{1,2})\b`), (_, m: string, h: string) => {
+      const hour = (HOUR_WORDS[h] ?? Number(h)) - 1;
+      const min = 60 - MINUTE_WORDS[m]!;
+      return `as ${hour === 0 ? 12 : hour}:${String(min).padStart(2, "0")}`;
+    })
+    .replace(/\bmeio[ -]?dia e meia\b/, "as 12:30")
+    .replace(new RegExp(String.raw`\b(as|a|das|pelas|pras?|para as) (${hourAlt})\b`, "g"), (_, p: string, h: string) => `${p} ${HOUR_WORDS[h]}`);
+}
+
+export function extractTimePreference(raw: string): TimePreference | null {
+  const t = numeralizeClock(raw);
+  const clock = String.raw`(\d{1,2}(?:\s*(?::|h)\s*\d{2})?(?:\s+e\s+meia)?(?:\s*(?:h|hs|hrs?|horas?))?(?:\s+(?:da|de)\s+(?:manha|tarde|noite))?)`;
   const after = new RegExp(String.raw`\b(?:depois|apos|a partir)\s+(?:d[ao]s?|de)\s+` + clock).exec(t);
   if (after) {
     const time = parseClockTime(after[1]!.trim());
