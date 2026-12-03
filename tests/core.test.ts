@@ -318,3 +318,11 @@ test("confirmação entende respostas naturais", async () => {
   assert.match(await s.send("pode confirmar"), /Agendado!/);
   assert.equal(s.bookings.rows.length, 1);
 });
+
+test("data explícita: a regra corrige a IA que errou o dia da semana", async () => {
+  // NOW é quinta, 26/11; "sexta" é 27/11. A IA "erra" para 02/12.
+  const ai = new ScriptedInterpreter(() => raw({ intent: "book", serviceId: "corte", date: "2026-12-02", timePreference: { kind: "period", period: "afternoon" } }));
+  const s = setup(ai);
+  s.customer.name = "Ana";
+  assert.match(await s.send("quero cortar o cabelo sexta à tarde"), /Horários livres em sex\., 27\/11/);
+});

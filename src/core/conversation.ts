@@ -263,11 +263,18 @@ export async function handleMessage(params: {
     const merged: Intent = { ...ai };
     merged.serviceId ??= rules.serviceId;
     merged.professionalId ??= rules.professionalId;
-    merged.timePreference ??= rules.timePreference;
-    if (!merged.date && !merged.dateIssue) {
+    // Data escrita de forma explícita ("sexta", "amanhã", "24/12") é calculada, não adivinhada:
+    // a regra vence a IA (modelos às vezes erram o dia da semana).
+    if (rules.date || rules.dateIssue) {
+      delete merged.date;
+      delete merged.dateIssue;
       if (rules.date) merged.date = rules.date;
       if (rules.dateIssue) merged.dateIssue = rules.dateIssue;
     }
+    // Hora com número ("às 15h", "depois das 3") também; períodos ("de manhã") ficam com a IA.
+    const clock = rules.timePreference && rules.timePreference.kind !== "period" && rules.timePreference.kind !== "any";
+    if (clock) merged.timePreference = rules.timePreference;
+    else merged.timePreference ??= rules.timePreference;
     return merged;
   };
 
