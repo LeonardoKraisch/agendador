@@ -13,14 +13,17 @@ export const RawIntentSchema = z.object({
   intent: z.enum(["book", "cancel", "my_bookings", "greeting", "help", "off_topic"]),
   serviceId: z.string().max(64).nullable(),
   date: z.string().max(10).nullable(),
+  /**
+   * Objeto plano (sem união aninhada): é o formato que todos os provedores aceitam em modo
+   * estrito (o Groq recusa anyOf dentro de anyOf). As combinações válidas são conferidas em
+   * validateIntent: "period" exige period; "after", "before" e "at" exigem time.
+   */
   timePreference: z
-    .discriminatedUnion("kind", [
-      z.object({ kind: z.literal("any") }),
-      z.object({ kind: z.literal("period"), period: z.enum(["morning", "afternoon", "evening"]) }),
-      z.object({ kind: z.literal("after"), time: hhmm }),
-      z.object({ kind: z.literal("before"), time: hhmm }),
-      z.object({ kind: z.literal("at"), time: hhmm }),
-    ])
+    .object({
+      kind: z.enum(["any", "period", "after", "before", "at"]),
+      period: z.enum(["morning", "afternoon", "evening"]).nullable(),
+      time: z.string().max(5).nullable(),
+    })
     .nullable(),
   professionalId: z.string().max(64).nullable(),
 });
@@ -39,8 +42,29 @@ export type Intent = {
  * Confere a saída do modelo contra o perfil real.
  * O modelo pode "alucinar" ou ser manipulado; aqui só sobrevive o que existe.
  */
+/** Campos ausentes viram null (modelos e testes às vezes omitem period/time). */
+function normalize(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const r = raw as Record<string, unknown>;
+  const tp = r.timePreference;
+  if (!tp || typeof tp !== "object") return raw;
+  const t = tp as Record<string, unknown>;
+  return { ...r, timePreference: { ...t, period: t.period ?? null, time: t.time ?? null } };
+}
+
+function toPreference(tp: NonNullable<RawIntent["timePreference"]>): TimePreference | undefined {
+  switch (tp.kind) {
+    case "any":
+      return { kind: "any" };
+    case "period":
+      return tp.period ? { kind: "period", period: tp.period } : undefined;
+    default:
+      return tp.time && hhmm.safeParse(tp.time).success ? { kind: tp.kind, time: tp.time } : undefined;
+  }
+}
+
 export function validateIntent(raw: unknown, profile: BusinessProfile, now: Date): Intent | null {
-  const parsed = RawIntentSchema.safeParse(raw);
+  const parsed = RawIntentSchema.safeParse(normalize(raw));
   if (!parsed.success) return null;
   const r = parsed.data;
   const out: Intent = { intent: r.intent };
@@ -63,7 +87,12 @@ export function validateIntent(raw: unknown, profile: BusinessProfile, now: Date
     }
   }
 
-  if (r.timePreference) out.timePreference = r.timePreference;
+  if (r.timePreference) {
+    // Combinação impossível ("at" sem hora, "25:99"): a saída inteira é descartada.
+    const pref = toPreference(r.timePreference);
+    if (!pref) return null;
+    out.timePreference = pref;
+  }
 
   // Intenções que não são de agendamento não carregam dados de agendamento.
   if (out.intent !== "book") {
