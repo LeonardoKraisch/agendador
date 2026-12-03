@@ -37,7 +37,8 @@ export type Reply =
   | { key: "unavailable" }
   | { key: "slow_down" }
   | { key: "stale_option" }
-  | { key: "time_unavailable"; date: string; time: string };
+  | { key: "time_unavailable"; date: string; time: string }
+  | { key: "which_date"; serviceId: string; dates: string[] };
 
 type Fmt = {
   date: (isoDate: string) => string;
@@ -179,6 +180,8 @@ const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       return { text: "Esses botões são de uma mensagem anterior. Use os da última mensagem." };
     case "time_unavailable":
       return { text: `Não tenho ${r.time} livre em ${f.date(r.date)}.` };
+    case "which_date":
+      return { text: `${f.service(r.serviceId)}: qual destas datas?`, options: asOptions(r.dates.map(f.date)) };
   }
 };
 
@@ -277,6 +280,8 @@ const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       return { text: "Those buttons are from an earlier message. Please use the ones in the latest message." };
     case "time_unavailable":
       return { text: `${r.time} isn't free on ${f.date(r.date)}.` };
+    case "which_date":
+      return { text: `${f.service(r.serviceId)}: which of these dates?`, options: asOptions(r.dates.map(f.date)) };
   }
 };
 

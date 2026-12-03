@@ -29,6 +29,8 @@ export const ConversationStateSchema = z.discriminatedUnion("step", [
   z.object({
     step: z.literal("awaiting_service"),
     date: z.string().optional(),
+    /** Data ambígua ainda por decidir (escolhida depois do serviço). */
+    dateOptions: z.array(z.string()).max(2).optional(),
     timePreference: timePref.optional(),
   }),
   z.object({
@@ -157,7 +159,7 @@ export async function handleMessage(params: {
 
   // ---------- helpers que encadeiam etapas ----------
 
-  const serviceMenu = (extra?: { date?: string; timePreference?: TimePreference }) => {
+  const serviceMenu = (extra?: { date?: string; dateOptions?: string[]; timePreference?: TimePreference }) => {
     say({ key: "service_menu", name: customer.name ?? undefined });
     return done({ step: "awaiting_service", ...extra });
   };
@@ -165,6 +167,16 @@ export async function handleMessage(params: {
   const askDate = (serviceId: string, extra?: { professionalId?: string; timePreference?: TimePreference }) => {
     const dates = upcomingOpenDates(profile, now, DATES_SHOWN);
     say({ key: "ask_date", serviceId, dates });
+    return done({ step: "awaiting_date", serviceId, dates, ...extra });
+  };
+
+  /** Pergunta qual das datas possíveis o cliente quis dizer. */
+  const chooseDate = (
+    serviceId: string,
+    dates: string[],
+    extra?: { professionalId?: string; timePreference?: TimePreference },
+  ) => {
+    say({ key: "which_date", serviceId, dates });
     return done({ step: "awaiting_date", serviceId, dates, ...extra });
   };
 
@@ -265,11 +277,13 @@ export async function handleMessage(params: {
     merged.professionalId ??= rules.professionalId;
     // Data escrita de forma explícita ("sexta", "amanhã", "24/12") é calculada, não adivinhada:
     // a regra vence a IA (modelos às vezes erram o dia da semana).
-    if (rules.date || rules.dateIssue) {
+    if (rules.date || rules.dateIssue || rules.dateOptions) {
       delete merged.date;
       delete merged.dateIssue;
       if (rules.date) merged.date = rules.date;
       if (rules.dateIssue) merged.dateIssue = rules.dateIssue;
+      // Data ambígua: em vez de a IA escolher uma das leituras, o cliente escolhe.
+      if (rules.dateOptions) merged.dateOptions = rules.dateOptions;
     }
     // Hora com número ("às 15h", "depois das 3") também; períodos ("de manhã") ficam com a IA.
     const clock = rules.timePreference && rules.timePreference.kind !== "period" && rules.timePreference.kind !== "any";
@@ -305,8 +319,10 @@ export async function handleMessage(params: {
         const timePreference = intent.timePreference ?? base.timePreference;
         const professionalId = intent.professionalId ?? base.professionalId;
         if (intent.dateIssue) say({ key: "date_issue", reason: intent.dateIssue });
-        const date = intent.dateIssue ? undefined : (intent.date ?? base.date);
-        if (!serviceId) return serviceMenu({ date, timePreference });
+        const dateOptions = intent.dateOptions;
+        const date = intent.dateIssue || dateOptions ? undefined : (intent.date ?? base.date);
+        if (!serviceId) return serviceMenu({ date, dateOptions, timePreference });
+        if (dateOptions) return chooseDate(serviceId, dateOptions, { professionalId, timePreference });
         if (!date) return askDate(serviceId, { professionalId, timePreference });
         return showSlots(serviceId, date, { professionalId, timePreference });
       }
@@ -362,12 +378,18 @@ export async function handleMessage(params: {
       const idx = pickIndex(cmd, profile.services.length);
       if (idx !== null) {
         const serviceId = profile.services[idx]!.id;
+        if (state.dateOptions?.length) return chooseDate(serviceId, state.dateOptions, { timePreference: state.timePreference });
         if (state.date) return showSlots(serviceId, state.date, { timePreference: state.timePreference });
         return askDate(serviceId, { timePreference: state.timePreference });
       }
       const s = state;
-      return applyIntent(await interpret(), { date: s.date, timePreference: s.timePreference }, () =>
-        serviceMenu({ date: s.date, timePreference: s.timePreference }),
+      const intent = await interpret();
+      // Escolheu o serviço por texto e havia data ambígua pendente: pergunta qual.
+      if (intent?.intent === "book" && intent.serviceId && s.dateOptions?.length && !intent.date && !intent.dateOptions) {
+        intent.dateOptions = s.dateOptions;
+      }
+      return applyIntent(intent, { date: s.date, timePreference: s.timePreference }, () =>
+        serviceMenu({ date: s.date, dateOptions: s.dateOptions, timePreference: s.timePreference }),
       );
     }
 

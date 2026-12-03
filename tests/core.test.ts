@@ -336,3 +336,23 @@ test("hora por extenso vence a leitura errada da IA", async () => {
   assert.match(out, /Não tenho 16:45 livre/);
   assert.match(out, /\[16:30\][\s\S]*\[17:00\]/);
 });
+
+test("\"sexta que vem\": o cliente escolhe entre as duas sextas", async () => {
+  // NOW: quinta, 26/11. A IA escolheria uma data; a ambiguidade vence e vira pergunta.
+  const ai = new ScriptedInterpreter(() => raw({ intent: "book", serviceId: "barba", date: "2026-12-04", timePreference: { kind: "at", time: "15:00" } }));
+  const s = setup(ai);
+  s.customer.name = "Ana";
+  const ask = await s.send("barba sexta que vem às 3 da tarde");
+  assert.match(ask, /Barba: qual destas datas\?\n\[1\] sex\., 27\/11\n\[2\] sex\., 04\/12/);
+  assert.equal(s.state.step, "awaiting_date");
+  // Escolhe a segunda: vai direto à confirmação, mantendo as 15h pedidas.
+  assert.match(await s.send("2"), /Confirma o agendamento\?[\s\S]*sex\., 04\/12, 15:00/);
+});
+
+test("\"sexta que vem\" sem serviço: pergunta o serviço e depois a data", async () => {
+  const s = setup();
+  s.customer.name = "Ana";
+  assert.match(await s.send("quero marcar pra próxima sexta"), /Qual serviço/);
+  assert.match(await s.send("1"), /Corte: qual destas datas\?/);
+  assert.match(await s.send("1"), /Horários livres em sex\., 27\/11/);
+});

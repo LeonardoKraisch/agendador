@@ -175,13 +175,32 @@ export function extractProfessional(t: string, profile: BusinessProfile): string
   return found.length === 1 ? found[0]!.id : null;
 }
 
+/**
+ * "Sexta que vem" / "próxima sexta" dividem opiniões: a desta semana ou a da seguinte?
+ * Devolve as duas para o cliente escolher. "Sexta" sozinha e "sexta da semana que vem"
+ * não são ambíguas e ficam com extractDate.
+ */
+export function extractDateOptions(t: string, today: string): [string, string] | null {
+  if (/\bsemana que vem\b|\bproxima semana\b/.test(t)) return null;
+  const names = Object.keys(WEEKDAYS).join("|");
+  const m =
+    new RegExp(`\\b(${names})(?:-feira)? (?:que vem|que vira)\\b`).exec(t) ??
+    new RegExp(`\\bproxim[ao] (${names})(?:-feira)?\\b`).exec(t);
+  if (!m) return null;
+  const target = WEEKDAYS[m[1]!]!;
+  const current = WEEKDAY_KEYS.indexOf(weekdayOf(today));
+  const first = addDays(today, (target - current + 7) % 7 || 7);
+  return [first, addDays(first, 7)];
+}
+
 /** Leitura por regras; null quando não há nada de agendamento reconhecível. */
 export function interpretByRules(t: string, profile: BusinessProfile, now: Date): Intent | null {
   const today = localDate(now, profile.timezone);
   const serviceId = extractService(t, profile);
-  const date = extractDate(t, today);
+  const options = extractDateOptions(t, today)?.filter((d) => checkDate(profile, d, now).ok);
+  const date = options?.length ? null : extractDate(t, today);
   const timePreference = extractTimePreference(t);
-  if (!serviceId && !date && !timePreference) return null;
+  if (!serviceId && !date && !timePreference && !options?.length) return null;
 
   const intent: Intent = { intent: "book" };
   if (serviceId) intent.serviceId = serviceId;
@@ -191,6 +210,8 @@ export function interpretByRules(t: string, profile: BusinessProfile, now: Date)
     const service = serviceId ? profile.services.find((s) => s.id === serviceId) : undefined;
     if (!service || service.professionalIds.includes(professionalId)) intent.professionalId = professionalId;
   }
+  if (options?.length === 1) intent.date = options[0]!;
+  else if (options?.length) intent.dateOptions = options;
   if (date) {
     if (!isValidIsoDate(date)) intent.dateIssue = "invalid";
     else {

@@ -34,6 +34,8 @@ export type Intent = {
   serviceId?: string;
   date?: string;
   dateIssue?: "invalid" | "past" | "too_far" | "closed";
+  /** Data ambígua ("sexta que vem"): as leituras possíveis, para o cliente escolher. */
+  dateOptions?: string[];
   timePreference?: TimePreference;
   professionalId?: string;
 };

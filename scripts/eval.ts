@@ -129,7 +129,13 @@ const one = (id: string, group: Scenario["group"], at: string, say: string, chec
 const scenarios: Scenario[] = [
   // ------------------------------------------------ datas e horas
   one("d01", "datas", QUA, "corte amanhã depois do almoço", all(dateIs("2026-12-10"), slotsAll("tarde", afternoon))),
-  one("d02", "datas", QUA, "barba sexta que vem às 3 da tarde", any(confirmAt("15:00", "2026-12-11"), confirmAt("15:00", "2026-12-18")), "\"sexta que vem\" é ambíguo: 11 ou 18"),
+  {
+    id: "d02", group: "datas", at: QUA, title: "\"sexta que vem\": o cliente escolhe",
+    msgs: [
+      { say: "barba sexta que vem às 3 da tarde", check: all(step("awaiting_date"), reply(/qual destas datas\?.*sex\., 11\/12.*sex\., 18\/12/)), note: "ambíguo: oferece as duas sextas" },
+      { say: "2", check: confirmAt("15:00", "2026-12-18"), note: "mantém as 15h pedidas" },
+    ],
+  },
   one("d03", "datas", QUA, "corte dia 15 de manhã", all(dateIs("2026-12-15"), slotsAll("manhã", morning))),
   one("d04", "datas", QUA, "quero cortar o cabelo na terça da semana que vem", dateIs("2026-12-15")),
   {
@@ -159,7 +165,7 @@ const scenarios: Scenario[] = [
   one("d23", "datas", QUA, "corte ontem", any(reply(/Essa data já passou/), step("awaiting_date"))),
   one("d24", "datas", QUA, "I want a haircut tomorrow at 3pm", confirmAt("15:00", "2026-12-10")),
   one("d25", "datas", SEX, "corte hoje", reply(/Não tenho horários livres/), "faltam 80 min para fechar e a antecedência mínima é 60"),
-  one("d26", "datas", SEX, "corte segunda que vem", dateIs("2026-12-14", "2026-12-21")),
+  one("d26", "datas", SEX, "corte segunda que vem", all(step("awaiting_date"), reply(/seg\., 14\/12.*seg\., 21\/12/))),
   one("d27", "datas", SEX, "corte amanhã cedo", all(dateIs("2026-12-12"), slotsAll("manhã", morning))),
   one("d28", "datas", SAB, "corte amanhã", reply(/Não atendemos nesse dia/)),
   one("d29", "datas", SAB, "quero cortar o cabelo o quanto antes", any(step("awaiting_date"), dateIs("2026-12-14"))),
