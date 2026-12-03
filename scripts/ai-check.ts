@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { parseProfile } from "../src/core/profile.ts";
 import { validateIntent } from "../src/core/intent.ts";
 import { createAiInterpreter } from "../src/infra/ai/interpreter.ts";
-import { buildModels, DEFAULT_FALLBACK_MODEL, DEFAULT_PRIMARY_MODEL } from "../src/infra/ai/models.ts";
+import { buildModels, DEFAULT_MODELS } from "../src/infra/ai/models.ts";
 
 const e = process.env;
 const text = process.argv[2] ?? "quero cortar o cabelo sexta à tarde";
@@ -16,8 +16,7 @@ const profile = parseProfile(JSON.parse(readFileSync("profiles/barbearia-centro.
 const all = buildModels({
   googleApiKey: e.GOOGLE_GENERATIVE_AI_API_KEY || undefined,
   groqApiKey: e.GROQ_API_KEY || undefined,
-  primaryModel: e.AI_PRIMARY_MODEL || DEFAULT_PRIMARY_MODEL,
-  fallbackModel: e.AI_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL,
+  models: e.AI_MODELS || DEFAULT_MODELS,
 });
 if (!all.length) throw new Error("Nenhuma chave de IA configurada no .env.local");
 

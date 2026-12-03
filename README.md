@@ -28,7 +28,8 @@ Outras defesas:
 | Contexto mínimo | O modelo não vê histórico, dados de clientes nem agendamentos; só o catálogo e o calendário. |
 | Saída | Esquema zod, temperatura 0, limite de tokens, tempo máximo, sem ferramentas. |
 | Custo | Teto diário de chamadas por cliente e por negócio. Estourou? O atendimento continua só com botões. |
-| Disponibilidade | Cadeia de modelos (Gemini Flash-Lite → Gemini Flash → Groq). Se todos falharem, os botões continuam funcionando. |
+| Disponibilidade | Fila de modelos configurável (`AI_MODELS`; padrão Groq → Gemini Flash-Lite). Se todos falharem, regras determinísticas leem serviço, data e hora, e os botões continuam funcionando. |
+| Datas e horas | "Amanhã", "24/12", "às 9 e meia", "quinze pras cinco" são calculados por regra, não adivinhados pelo modelo. "Sexta que vem" é ambíguo: o cliente escolhe entre as duas sextas. "Às 6" numa barbearia que abre às 9h é 18h. |
 | Escolhas numeradas | Botões e números nunca passam pela IA. |
 
 ## Garantias do agendamento
@@ -73,6 +74,7 @@ Outros comandos:
 | `npm test` | Testes (runner nativo do Node, sem banco nem rede) |
 | `npm run typecheck` | Checagem de tipos |
 | `npm run ai:check -- "frase"` | Testa cada modelo de IA isoladamente e mostra a intenção extraída |
+| `npm run ai:eval` | Avaliação com a IA real: 64 cenários de segurança, conversa fora do roteiro e datas e horas em 6 momentos simulados; relatório em `eval-report.md` |
 | `npm run telegram:webhook -- https://seu-app.vercel.app` | Registra o webhook do bot |
 
 ## Um negócio novo

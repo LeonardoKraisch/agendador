@@ -20,8 +20,7 @@ export function getDeps(): Deps {
   const models = buildModels({
     googleApiKey: e.GOOGLE_GENERATIVE_AI_API_KEY,
     groqApiKey: e.GROQ_API_KEY,
-    primaryModel: e.AI_PRIMARY_MODEL,
-    fallbackModel: e.AI_FALLBACK_MODEL,
+    models: e.AI_MODELS,
   });
 
   deps = {

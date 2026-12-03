@@ -15,7 +15,7 @@ import { parseProfile } from "../src/core/profile.ts";
 import type { InterpreterPort } from "../src/core/ports.ts";
 import { localTime, zonedToUtc } from "../src/core/time.ts";
 import { createAiInterpreter } from "../src/infra/ai/interpreter.ts";
-import { buildModels, DEFAULT_FALLBACK_MODEL, DEFAULT_PRIMARY_MODEL } from "../src/infra/ai/models.ts";
+import { buildModels, DEFAULT_MODELS } from "../src/infra/ai/models.ts";
 import { MemoryBookings, MemoryCustomers } from "../tests/fakes.ts";
 
 const profile = parseProfile(JSON.parse(readFileSync("profiles/barbearia-centro.json", "utf8")));
@@ -27,8 +27,7 @@ const e = process.env;
 const models = buildModels({
   googleApiKey: e.GOOGLE_GENERATIVE_AI_API_KEY || undefined,
   groqApiKey: e.GROQ_API_KEY || undefined,
-  primaryModel: e.AI_PRIMARY_MODEL || DEFAULT_PRIMARY_MODEL,
-  fallbackModel: e.AI_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL,
+  models: e.AI_MODELS || DEFAULT_MODELS,
 });
 if (!models.length) throw new Error("Nenhuma chave de IA no .env.local");
 

@@ -5,10 +5,12 @@ import type { generateText, LanguageModel } from "ai";
 export type ModelConfig = {
   googleApiKey?: string;
   groqApiKey?: string;
-  /** Um ou mais modelos Google, separados por vírgula, em ordem de preferência. */
-  primaryModel: string;
-  /** Um ou mais modelos Groq, separados por vírgula, tentados depois dos Google. */
-  fallbackModel: string;
+  /**
+   * Fila de modelos em ordem de preferência, "provedor:modelo" separados por vírgula.
+   * Ex.: "groq:openai/gpt-oss-20b,google:gemini-3.5-flash-lite". O seguinte só é tentado
+   * se o anterior falhar; provedor sem chave configurada fica de fora.
+   */
+  models: string;
 };
 
 /** Opções por provedor, repassadas como `providerOptions` do AI SDK. */
@@ -16,10 +18,9 @@ export type ProviderOptions = NonNullable<Parameters<typeof generateText>[0]["pr
 
 export type LabeledModel = { label: string; model: LanguageModel; providerOptions?: ProviderOptions };
 
-// Flash-Lite primeiro: classificar intenção não exige modelo maior, e ele é mais rápido
-// e tem cota gratuita maior. O segundo só entra se o primeiro falhar (503, 429, timeout).
-export const DEFAULT_PRIMARY_MODEL = "gemini-3.5-flash-lite,gemini-3.8-flash";
-export const DEFAULT_FALLBACK_MODEL = "openai/gpt-oss-20b";
+// Groq primeiro: no plano grátis, foi o mais rápido (~0,5 s) e o mais estável na avaliação.
+// Ele erra mais datas, mas datas e horas explícitas são calculadas pelas regras do núcleo.
+export const DEFAULT_MODELS = "groq:openai/gpt-oss-20b,google:gemini-3.5-flash-lite";
 
 /**
  * Classificar uma frase não precisa de "raciocínio": desligá-lo reduz latência e custo
@@ -38,21 +39,20 @@ function groqOptions(modelId: string): ProviderOptions | undefined {
   return /gpt-oss/.test(modelId) ? { groq: { reasoningEffort: "low" } } : undefined;
 }
 
-const ids = (list: string) => list.split(",").map((s) => s.trim()).filter(Boolean);
-
-/** Modelos em ordem de preferência; só entram os provedores que têm chave configurada. */
+/** Modelos em ordem de preferência; entradas sem chave ou com provedor desconhecido ficam de fora. */
 export function buildModels(c: ModelConfig): LabeledModel[] {
+  const google = c.googleApiKey ? createGoogleGenerativeAI({ apiKey: c.googleApiKey }) : undefined;
+  const groq = c.groqApiKey ? createGroq({ apiKey: c.groqApiKey }) : undefined;
   const out: LabeledModel[] = [];
-  if (c.googleApiKey) {
-    const google = createGoogleGenerativeAI({ apiKey: c.googleApiKey });
-    for (const id of ids(c.primaryModel)) {
-      out.push({ label: `google:${id}`, model: google(id), providerOptions: googleOptions(id) });
-    }
-  }
-  if (c.groqApiKey) {
-    const groq = createGroq({ apiKey: c.groqApiKey });
-    for (const id of ids(c.fallbackModel)) {
-      out.push({ label: `groq:${id}`, model: groq(id), providerOptions: groqOptions(id) });
+  for (const entry of c.models.split(",").map((x) => x.trim()).filter(Boolean)) {
+    const sep = entry.indexOf(":");
+    const provider = entry.slice(0, sep);
+    const id = entry.slice(sep + 1);
+    if (sep < 1 || !id) continue;
+    if (provider === "google" && google) {
+      out.push({ label: entry, model: google(id), providerOptions: googleOptions(id) });
+    } else if (provider === "groq" && groq) {
+      out.push({ label: entry, model: groq(id), providerOptions: groqOptions(id) });
     }
   }
   return out;
