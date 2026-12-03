@@ -293,3 +293,28 @@ test("horário exato fora da grade mostra os vizinhos", async () => {
   assert.match(out, /\[15:30\] 15:30\n\[16:00\][\s\S]*\[18:00\] 18:00$/m);
   assert.doesNotMatch(out, /\[09:00\]|\[18:30\]/);
 });
+
+test("confirmação entende respostas naturais", async () => {
+  const s = setup();
+  s.customer.name = "Ana";
+  const toConfirm = async () => {
+    await s.send("0");
+    assert.match(await s.send("corte sexta às 15h"), /Confirma o agendamento\?[\s\S]*15:00/);
+  };
+  // "não, prefiro mais tarde": horários do mesmo dia depois do proposto.
+  await toConfirm();
+  const later = await s.send("não, prefiro mais tarde");
+  assert.match(later, /Horários livres em sex/);
+  assert.doesNotMatch(later, /\[15:00\]|\[14:30\]/);
+  assert.match(later, /\[15:30\]/);
+  // "ok, mas às 16h" não é um sim: troca o horário.
+  await toConfirm();
+  assert.match(await s.send("ok, mas às 16h"), /Confirma o agendamento\?[\s\S]*16:00/);
+  assert.equal(s.bookings.rows.length, 0);
+  // "não pode" é não.
+  assert.match(await s.send("não pode"), /não agendei/);
+  // "pode confirmar" é sim.
+  await toConfirm();
+  assert.match(await s.send("pode confirmar"), /Agendado!/);
+  assert.equal(s.bookings.rows.length, 1);
+});

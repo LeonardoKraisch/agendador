@@ -18,7 +18,7 @@ export type Reply =
   | { key: "date_issue"; reason: "invalid" | "past" | "too_far" | "closed" }
   | { key: "no_slots"; date: string }
   | { key: "no_slots_in_period"; date: string }
-  | { key: "slot_menu"; date: string; starts: string[] }
+  | { key: "slot_menu"; date: string; starts: string[]; more?: boolean }
   | { key: "confirm"; serviceId: string; start: string; professionalId: string }
   | { key: "booked"; serviceId: string; start: string; professionalId: string }
   | { key: "slot_taken" }
@@ -116,7 +116,7 @@ const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       const labels = r.starts.map(f.time);
       // O botão envia o próprio horário: "18:00" não se confunde com a posição na lista.
       return {
-        text: `Horários livres em ${f.date(r.date)}. Escolha um:`,
+        text: `Horários livres em ${f.date(r.date)}. Escolha um${r.more ? " ou escreva outro horário, por exemplo: 18h" : ""}:`,
         options: labels.map((l) => ({ label: l, value: l })),
       };
     }
@@ -219,7 +219,7 @@ const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
     case "slot_menu": {
       const labels = r.starts.map(f.time);
       return {
-        text: `Free times on ${f.date(r.date)}. Pick one:`,
+        text: `Free times on ${f.date(r.date)}. Pick one${r.more ? " or type another time, like 6pm" : ""}:`,
         options: labels.map((l) => ({ label: l, value: l })),
       };
     }

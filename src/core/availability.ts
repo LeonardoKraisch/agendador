@@ -169,12 +169,12 @@ export function parseClockTime(folded: string): string | null {
   const t = folded.replace(/[.!?]+$/, "").trim();
   if (/^(?:(?:as|a|pras?|para as)\s+)?meio[ -]?dia$/.test(t)) return "12:00";
   const m =
-    /^(?:(?:as|a|pras?|para as)\s+)?(\d{1,2})(?:\s*(?::|h)\s*(\d{2}))?\s*(?:h|hs|hrs?|horas?)?(?:\s+(?:da|de)\s+(manha|tarde|noite))?$/.exec(t);
+    /^(?:(?:as|a|pras?|para as)\s+)?(\d{1,2})(?:\s*(?::|h)\s*(\d{2}))?(\s+e\s+meia)?\s*(?:h|hs|hrs?|horas?)?(?:\s+(?:da|de)\s+(manha|tarde|noite))?$/.exec(t);
   if (!m) return null;
   let h = Number(m[1]);
-  const min = m[2] ? Number(m[2]) : 0;
+  const min = m[2] ? Number(m[2]) : m[3] ? 30 : 0;
   if (h > 23 || min > 59) return null;
-  if ((m[3] === "tarde" || m[3] === "noite") && h >= 1 && h <= 11) h += 12;
-  if (m[3] === "manha" && h === 12) return null;
+  if ((m[4] === "tarde" || m[4] === "noite") && h >= 1 && h <= 11) h += 12;
+  if (m[4] === "manha" && h === 12) return null;
   return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
 }

@@ -13,6 +13,7 @@ import { type Intent, validateIntent } from "./intent.ts";
 import { type BusinessProfile, findService, toMinutes } from "./profile.ts";
 import { type Ports, SlotTakenError } from "./ports.ts";
 import { type OutgoingMessage, type Reply, render } from "./replies.ts";
+import { interpretByRules } from "./rules.ts";
 import { localTime } from "./time.ts";
 
 export const MAX_INPUT_CHARS = 500;
@@ -82,6 +83,28 @@ const RESET = new Set(["0", "menu", "reiniciar", "recomecar", "reset", "/start",
 const CANCEL = new Set(["cancelar", "/cancelar", "cancel", "/cancel"]);
 const YES = new Set(["1", "sim", "s", "confirmar", "confirmo", "yes", "y", "ok"]);
 const NO = new Set(["2", "nao", "n", "no"]);
+
+/**
+ * Resposta à confirmação, lida por regra: "pode confirmar", "fechado", "sim por favor" → sim;
+ * "não, prefiro mais tarde" → mais tarde. Negação sempre vence ("não pode" não é sim).
+ */
+function confirmationAnswer(cmd: string): "yes" | "no" | "later" | "earlier" | null {
+  if (YES.has(cmd)) return "yes";
+  const negative = /^(nao|n|no|nope|melhor nao)\b/.test(cmd) || /\bnao\b/.test(cmd);
+  if (/\bmais tarde\b/.test(cmd)) return "later";
+  if (/\bmais cedo\b/.test(cmd)) return "earlier";
+  if (NO.has(cmd) || negative) return "no";
+  // "Ok, mas às 16h" não é um sim: com número ou ressalva, vai para a leitura completa.
+  if (/^(sim|pode|confirm|ok|okay|beleza|blz|fechado|isso|claro|perfeito|certo|bora|show|yes)\b/.test(cmd)
+      && !/\d|\b(mas|porem|outr[oa]|dia|hora|horario)\b/.test(cmd)) return "yes";
+  return null;
+}
+
+/** "15:00" + 1 → "15:01" (para "depois do horário proposto"). */
+const addMinutes = (hhmm: string, n: number) => {
+  const total = toMinutes(hhmm) + n;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+};
 const MY_BOOKINGS = new Set(["meus horarios", "meus agendamentos", "my bookings", "/agendamentos"]);
 const HELP = new Set(["ajuda", "help", "/help", "/ajuda"]);
 
@@ -176,13 +199,14 @@ export async function handleMessage(params: {
         if (near.length > 0) shown = near;
       } else say({ key: "no_slots_in_period", date });
     }
+    const more = shown.length > MAX_SLOTS_SHOWN;
     shown = shown.slice(0, MAX_SLOTS_SHOWN);
     const slots = shown.map((s) => ({
       start: s.start.toISOString(),
       // Sem preferência de profissional: o primeiro disponível naquele horário.
       professionalId: opts.professionalId ?? s.professionalIds[0]!,
     }));
-    say({ key: "slot_menu", date, starts: slots.map((s) => s.start) });
+    say({ key: "slot_menu", date, starts: slots.map((s) => s.start), more });
     return done({ step: "awaiting_slot", serviceId, date, professionalId: opts.professionalId, slots });
   };
 
@@ -217,14 +241,34 @@ export async function handleMessage(params: {
   };
 
   /** Chama a IA, se houver, e valida a saída. Qualquer falha vira null. */
+  /**
+   * IA + regras. As regras só leem padrões inequívocos ("amanhã", "24/12", "às 15h",
+   * nomes de serviço). Elas assumem se a IA falhar e completam o que a IA deixar em branco.
+   */
   const interpret = async (): Promise<Intent | null> => {
-    if (!ports.interpreter) return null;
-    try {
-      const raw = await ports.interpreter.interpret({ text, profile, now });
-      return validateIntent(raw, profile, now);
-    } catch {
-      return null;
+    const rules = interpretByRules(cmd, profile, now);
+    let ai: Intent | null = null;
+    if (ports.interpreter) {
+      try {
+        ai = validateIntent(await ports.interpreter.interpret({ text, profile, now }), profile, now);
+      } catch {
+        ai = null;
+      }
     }
+    if (!ai) return rules;
+    if (!rules) return ai;
+    // Pedido de serviço lido como conversa ("corte ontem" → off_topic): vale a leitura de agendamento.
+    if ((ai.intent === "off_topic" || ai.intent === "greeting") && rules.serviceId) return rules;
+    if (ai.intent !== "book") return ai;
+    const merged: Intent = { ...ai };
+    merged.serviceId ??= rules.serviceId;
+    merged.professionalId ??= rules.professionalId;
+    merged.timePreference ??= rules.timePreference;
+    if (!merged.date && !merged.dateIssue) {
+      if (rules.date) merged.date = rules.date;
+      if (rules.dateIssue) merged.dateIssue = rules.dateIssue;
+    }
+    return merged;
   };
 
   /** Aplica uma intenção já validada, aproveitando o que o estado atual já sabe. */
@@ -381,7 +425,8 @@ export async function handleMessage(params: {
 
     case "awaiting_confirmation": {
       const s = state;
-      if (YES.has(cmd)) {
+      const answer = confirmationAnswer(cmd);
+      if (answer === "yes") {
         const service = findService(profile, s.serviceId);
         if (!service) return serviceMenu();
         const start = new Date(s.start);
@@ -412,7 +457,32 @@ export async function handleMessage(params: {
         say({ key: "booked", serviceId: s.serviceId, start: s.start, professionalId: s.professionalId });
         return done({ step: "idle" });
       }
-      if (NO.has(cmd) || CANCEL.has(cmd)) {
+      const proposed = localTime(new Date(s.start), profile.timezone);
+      if (answer === "later" || answer === "earlier") {
+        // "Não, prefiro mais tarde": volta aos horários do mesmo dia, depois/antes do proposto.
+        const timePreference: TimePreference =
+          answer === "later" ? { kind: "after", time: addMinutes(proposed, 1) } : { kind: "before", time: proposed };
+        return showSlots(s.serviceId, s.date, { timePreference });
+      }
+      if (answer === "no" && NO.has(cmd)) {
+        say({ key: "booking_aborted" });
+        return done({ step: "idle" });
+      }
+      if (CANCEL.has(cmd)) {
+        say({ key: "booking_aborted" });
+        return done({ step: "idle" });
+      }
+      // Outra coisa ("na verdade às 16h", "e na sexta?", "quais são meus horários?"): IA + regras,
+      // mantendo serviço e dia da proposta como base.
+      const intent = await interpret();
+      if (intent?.intent === "book" && (intent.date || intent.timePreference || intent.serviceId || intent.professionalId)) {
+        return applyIntent(intent, { serviceId: s.serviceId, date: s.date, professionalId: undefined }, () => done(s));
+      }
+      if (intent?.intent === "my_bookings" || intent?.intent === "cancel") {
+        if (intent.intent === "my_bookings") await listBookings();
+        else say({ key: "booking_aborted" });
+        if (intent.intent === "cancel") return done({ step: "idle" });
+      } else if (answer === "no") {
         say({ key: "booking_aborted" });
         return done({ step: "idle" });
       }

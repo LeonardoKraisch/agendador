@@ -59,7 +59,7 @@ test("limite de mensagens por minuto", async () => {
   assert.ok(s.logs.includes("rate_limited"));
 });
 
-test("teto diário da IA: depois do limite, só menus", async () => {
+test("teto diário da IA: depois do limite, só regras e menus", async () => {
   const ai = new ScriptedInterpreter(() => ({
     intent: "book", serviceId: "corte", date: "2026-11-27", timePreference: null, professionalId: null,
   }));
@@ -70,10 +70,15 @@ test("teto diário da IA: depois do limite, só menus", async () => {
   await s.send("0");
   assert.match(s.textOf(await s.send("corte amanhã")), /Horários livres/);
   await s.send("0");
+  // Sem cota de IA, as regras ainda entendem o pedido simples…
   const third = s.textOf(await s.send("corte amanhã"));
   assert.equal(ai.calls.length, 2);
-  assert.match(third, /Qual serviço você quer agendar/);
+  assert.match(third, /Horários livres/);
   assert.ok(s.logs.includes("ai_limit_reached"));
+  await s.send("0");
+  // …e o que as regras não entendem volta para o menu.
+  assert.match(s.textOf(await s.send("aquele de sempre")), /Qual serviço você quer agendar/);
+  assert.equal(ai.calls.length, 2);
 });
 
 test("erro interno não vaza detalhes ao cliente", async () => {
