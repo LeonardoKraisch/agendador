@@ -405,7 +405,11 @@ export async function handleMessage(params: {
       return applyIntent(
         await interpret(),
         { serviceId: s.serviceId, timePreference: s.timePreference, professionalId: s.professionalId },
-        () => askDate(s.serviceId, { professionalId: s.professionalId, timePreference: s.timePreference }),
+        // Repete a mesma pergunta: se eram as duas datas de "sexta que vem", continuam as duas.
+        () =>
+          s.dates.length === 2
+            ? chooseDate(s.serviceId, s.dates, { professionalId: s.professionalId, timePreference: s.timePreference })
+            : askDate(s.serviceId, { professionalId: s.professionalId, timePreference: s.timePreference }),
       );
     }
 
