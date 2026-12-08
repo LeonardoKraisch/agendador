@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/LeonardoKraisch/agendador/actions/workflows/ci.yml/badge.svg)](https://github.com/LeonardoKraisch/agendador/actions/workflows/ci.yml)
 
-**Demonstração:** [agendador-three.vercel.app](https://agendador-three.vercel.app) (os agendamentos não são reais)
+**Demonstração:** [chat web](https://agendador-three.vercel.app) · [bot no Telegram (@agendador_demo_bot)](https://t.me/agendador_demo_bot). Os agendamentos não são reais.
 
 Agente de agendamento para negócios de serviço (barbearias, clínicas, estúdios) que atende pelo **chat web** e pelo **Telegram**. O mesmo código atende negócios diferentes: cada um é descrito por um perfil JSON com horários, serviços, preços, profissionais e regras.
 
