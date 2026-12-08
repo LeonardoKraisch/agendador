@@ -1,6 +1,6 @@
 # Agendador
 
-[![CI](https://github.com/LeonardoKraisch/my-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/LeonardoKraisch/my-agent/actions/workflows/ci.yml)
+[![CI](https://github.com/LeonardoKraisch/agendador/actions/workflows/ci.yml/badge.svg)](https://github.com/LeonardoKraisch/agendador/actions/workflows/ci.yml)
 
 **Demonstração:** [agendador-three.vercel.app](https://agendador-three.vercel.app) (os agendamentos não são reais)
 
