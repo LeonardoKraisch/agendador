@@ -339,8 +339,10 @@ export async function handleMessage(params: {
     // Hora com número ("às 15h", "depois das 3") também; períodos ("de manhã") ficam com a IA.
     const clock = rules.timePreference && rules.timePreference.kind !== "period" && rules.timePreference.kind !== "any";
     if (clock) {
-      const a = ai.timePreference && "time" in ai.timePreference ? ai.timePreference.time : ai.timePreference?.kind;
-      const r = rules.timePreference && "time" in rules.timePreference ? rules.timePreference.time : undefined;
+      // Compara tipo e hora: "depois das 15h" → "às 15h" também é correção.
+      const show = (p?: TimePreference) => (p ? ("time" in p ? `${p.kind} ${p.time}` : p.kind) : undefined);
+      const a = show(ai.timePreference);
+      const r = show(rules.timePreference);
       if (trace && a !== r) trace.corrections.push(`time:${a ?? "—"}→${r}`);
       merged.timePreference = rules.timePreference;
     }

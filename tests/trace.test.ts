@@ -32,7 +32,7 @@ test("rastro: a regra corrige o dia da semana e a hora que a IA errou", async ()
   assert.equal(trace.path, "interpreted");
   assert.deepEqual((trace.ai as { date: string }).date, "2026-12-02");
   assert.equal(trace.final?.date, "2026-11-27");
-  assert.deepEqual(trace.corrections, ["date:2026-12-02→2026-11-27", "time:15:00→04:45"]);
+  assert.deepEqual(trace.corrections, ["date:2026-12-02→2026-11-27", "time:at 15:00→at 04:45"]);
 });
 
 test("rastro: injeção vira off_topic e nada é corrigido", async () => {
@@ -63,4 +63,10 @@ test("rastro: botão ou horário digitado não passa pela IA", async () => {
   const { trace } = await run("0", ai);
   assert.equal(trace.path, "fixed");
   assert.equal(ai.calls.length, 0);
+});
+
+test("rastro: troca de tipo de hora (depois das → às) também é correção", async () => {
+  const ai = new ScriptedInterpreter(() => raw({ serviceId: "barba", date: "2026-11-27", timePreference: { kind: "after", time: "15:00" } }));
+  const { trace } = await run("barba sexta às 3 da tarde", ai);
+  assert.deepEqual(trace.corrections, ["time:after 15:00→at 15:00"]);
 });
