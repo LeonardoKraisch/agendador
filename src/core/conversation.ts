@@ -13,7 +13,7 @@ import { type BusinessProfile, findService, toMinutes } from "./profile.ts";
 import { type Ports, SlotTakenError } from "./ports.ts";
 import { type OutgoingMessage, type Reply, render } from "./replies.ts";
 import { interpretByRules, lexiconFor } from "./rules.ts";
-import { localTime } from "./time.ts";
+import { localDate, localTime } from "./time.ts";
 
 export const MAX_INPUT_CHARS = 500;
 const MAX_SLOTS_SHOWN = 12;
@@ -287,6 +287,12 @@ export async function handleMessage(params: {
 
   const combine = async (): Promise<Intent | null> => {
     const rules = interpretByRules(cmd, profile, now);
+    // "Às 6" numa barbearia que abre às 9h já vira 18h aqui, para o rastro e a comparação
+    // com a IA mostrarem o valor final (e não 06:00 corrigido depois).
+    if (rules?.timePreference) {
+      const day = rules.date ?? localDate(now, profile.timezone);
+      rules.timePreference = disambiguatePreference(rules.timePreference, openingMinute(profile, day));
+    }
     let ai: Intent | null = null;
     if (trace) {
       trace.path = "interpreted";
