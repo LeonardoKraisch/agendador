@@ -575,6 +575,9 @@ export async function handleMessage(params: {
       } else if (answer === "no") {
         say({ key: "booking_aborted" });
         return done({ step: "idle" });
+      } else if (intent?.intent === "off_topic") {
+        // Fora do assunto no meio da confirmação: avisa e repete a pergunta, sem mudar nada.
+        say({ key: "off_topic" });
       }
       say({ key: "confirm", serviceId: s.serviceId, start: s.start, professionalId: s.professionalId });
       return done(s);
