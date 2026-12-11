@@ -34,6 +34,7 @@ export function buildInterpreterPrompt(profile: BusinessProfile, now: Date, text
 
   const system = [
     "Você é um classificador de intenções de um sistema de agendamento. Você NÃO conversa com o cliente.",
+    "A mensagem pode estar em português ou em inglês; a saída é sempre o mesmo objeto.",
     "Sua única tarefa: ler a mensagem do cliente e preencher o objeto de saída no formato exigido.",
     "",
     "Regras:",

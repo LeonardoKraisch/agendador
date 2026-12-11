@@ -1,0 +1,40 @@
+{
+  "id": "downtown-barbers",
+  "name": "Downtown Barbers",
+  "timezone": "America/New_York",
+  "locale": "en",
+  "currency": "USD",
+  "exampleRequest": "haircut tomorrow afternoon",
+  "slotStepMinutes": 30,
+  "hours": {
+    "mon": [{ "open": "09:00", "close": "12:00" }, { "open": "13:00", "close": "19:00" }],
+    "tue": [{ "open": "09:00", "close": "12:00" }, { "open": "13:00", "close": "19:00" }],
+    "wed": [{ "open": "09:00", "close": "12:00" }, { "open": "13:00", "close": "19:00" }],
+    "thu": [{ "open": "09:00", "close": "12:00" }, { "open": "13:00", "close": "19:00" }],
+    "fri": [{ "open": "09:00", "close": "12:00" }, { "open": "13:00", "close": "19:00" }],
+    "sat": [{ "open": "09:00", "close": "14:00" }],
+    "sun": []
+  },
+  "closedDates": ["2026-12-25", "2027-01-01"],
+  "services": [
+    { "id": "haircut", "name": "Haircut", "durationMinutes": 30, "priceCents": 3500, "professionalIds": ["mike", "sam"] },
+    { "id": "beard", "name": "Beard", "durationMinutes": 30, "priceCents": 2500, "professionalIds": ["mike"] },
+    { "id": "haircut-beard", "name": "Haircut and beard", "durationMinutes": 60, "priceCents": 5500, "professionalIds": ["mike"] }
+  ],
+  "professionals": [
+    { "id": "mike", "name": "Mike" },
+    {
+      "id": "sam",
+      "name": "Sam",
+      "hours": {
+        "tue": [{ "open": "13:00", "close": "19:00" }],
+        "wed": [{ "open": "13:00", "close": "19:00" }],
+        "thu": [{ "open": "13:00", "close": "19:00" }],
+        "fri": [{ "open": "13:00", "close": "19:00" }],
+        "sat": [{ "open": "09:00", "close": "14:00" }]
+      }
+    }
+  ],
+  "rules": { "minNoticeMinutes": 60, "maxDaysAhead": 30, "cancelUntilHoursBefore": 2 },
+  "channels": { "web": true, "telegram": false }
+}

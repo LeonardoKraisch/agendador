@@ -1,6 +1,7 @@
 import { checkDate, parseClockTime, type TimePreference } from "./availability.ts";
 import type { Intent } from "./intent.ts";
 import type { BusinessProfile } from "./profile.ts";
+import { EN_RULES } from "./rules-en.ts";
 import { addDays, isValidIsoDate, localDate, weekdayOf } from "./time.ts";
 
 /**
@@ -21,12 +22,12 @@ const MONTHS: Record<string, number> = {
 const WEEKDAYS: Record<string, number> = {
   domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6,
 };
-const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+export const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
-const pad = (n: number) => String(n).padStart(2, "0");
+export const pad = (n: number) => String(n).padStart(2, "0");
 
 /** Dia/mês sem ano: o próximo a partir de hoje (24/12 em janeiro é do ano seguinte). */
-function nextOccurrence(today: string, month: number, day: number): string | null {
+export function nextOccurrence(today: string, month: number, day: number): string | null {
   const year = Number(today.slice(0, 4));
   for (const y of [year, year + 1]) {
     const d = `${y}-${pad(month)}-${pad(day)}`;
@@ -37,7 +38,7 @@ function nextOccurrence(today: string, month: number, day: number): string | nul
 }
 
 /** "dia 5": este mês se ainda não passou, senão o próximo. */
-function dayOfMonth(today: string, day: number): string | null {
+export function dayOfMonth(today: string, day: number): string | null {
   if (day < 1 || day > 31) return null;
   const [y, m] = today.split("-").map(Number) as [number, number];
   const here = `${y}-${pad(m)}-${pad(day)}`;
@@ -194,12 +195,31 @@ export function extractDateOptions(t: string, today: string): [string, string] |
 }
 
 /** Leitura por regras; null quando não há nada de agendamento reconhecível. */
+/** Léxico de datas e horas por idioma do negócio. */
+export type RuleLexicon = {
+  date: (t: string, today: string) => string | null;
+  dateOptions: (t: string, today: string) => [string, string] | null;
+  time: (t: string) => TimePreference | null;
+  clock: (t: string) => string | null;
+};
+
+export const PT_RULES: RuleLexicon = {
+  date: extractDate,
+  dateOptions: extractDateOptions,
+  time: extractTimePreference,
+  clock: parseClockTime,
+};
+
+// Resolvido na chamada (não no carregamento): rules-en.ts também importa deste arquivo.
+export const lexiconFor = (profile: BusinessProfile): RuleLexicon => (profile.locale === "en" ? EN_RULES : PT_RULES);
+
 export function interpretByRules(t: string, profile: BusinessProfile, now: Date): Intent | null {
+  const lex = lexiconFor(profile);
   const today = localDate(now, profile.timezone);
   const serviceId = extractService(t, profile);
-  const options = extractDateOptions(t, today)?.filter((d) => checkDate(profile, d, now).ok);
-  const date = options?.length ? null : extractDate(t, today);
-  const timePreference = extractTimePreference(t);
+  const options = lex.dateOptions(t, today)?.filter((d) => checkDate(profile, d, now).ok);
+  const date = options?.length ? null : lex.date(t, today);
+  const timePreference = lex.time(t);
   if (!serviceId && !date && !timePreference && !options?.length) return null;
 
   const intent: Intent = { intent: "book" };

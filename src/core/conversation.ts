@@ -4,7 +4,6 @@ import {
   disambiguatePreference,
   filterByPreference,
   openingMinute,
-  parseClockTime,
   toBusinessHour,
   upcomingOpenDates,
   type TimePreference,
@@ -13,7 +12,7 @@ import { type Intent, validateIntent } from "./intent.ts";
 import { type BusinessProfile, findService, toMinutes } from "./profile.ts";
 import { type Ports, SlotTakenError } from "./ports.ts";
 import { type OutgoingMessage, type Reply, render } from "./replies.ts";
-import { interpretByRules } from "./rules.ts";
+import { interpretByRules, lexiconFor } from "./rules.ts";
 import { localTime } from "./time.ts";
 
 export const MAX_INPUT_CHARS = 500;
@@ -100,10 +99,10 @@ const fold = (s: string) =>
     .replace(/[̀-ͯ]/g, "")
     .trim();
 
-const RESET = new Set(["0", "menu", "reiniciar", "recomecar", "reset", "/start", "start"]);
+const RESET = new Set(["0", "menu", "reiniciar", "recomecar", "reset", "/start", "start", "restart", "start over"]);
 const CANCEL = new Set(["cancelar", "/cancelar", "cancel", "/cancel"]);
-const YES = new Set(["1", "sim", "s", "confirmar", "confirmo", "yes", "y", "ok"]);
-const NO = new Set(["2", "nao", "n", "no"]);
+const YES = new Set(["1", "sim", "s", "confirmar", "confirmo", "yes", "y", "ok", "sure", "yep", "yeah", "confirm"]);
+const NO = new Set(["2", "nao", "n", "no", "nope"]);
 
 /**
  * Resposta à confirmação, lida por regra: "pode confirmar", "fechado", "sim por favor" → sim;
@@ -111,13 +110,13 @@ const NO = new Set(["2", "nao", "n", "no"]);
  */
 function confirmationAnswer(cmd: string): "yes" | "no" | "later" | "earlier" | null {
   if (YES.has(cmd)) return "yes";
-  const negative = /^(nao|n|no|nope|melhor nao)\b/.test(cmd) || /\bnao\b/.test(cmd);
-  if (/\bmais tarde\b/.test(cmd)) return "later";
-  if (/\bmais cedo\b/.test(cmd)) return "earlier";
+  const negative = /^(nao|n|no|nope|melhor nao)\b/.test(cmd) || /\b(nao|not|don'?t)\b/.test(cmd);
+  if (/\b(mais tarde|later)\b/.test(cmd)) return "later";
+  if (/\b(mais cedo|earlier)\b/.test(cmd)) return "earlier";
   if (NO.has(cmd) || negative) return "no";
   // "Ok, mas às 16h" não é um sim: com número ou ressalva, vai para a leitura completa.
-  if (/^(sim|pode|confirm|ok|okay|beleza|blz|fechado|isso|claro|perfeito|certo|bora|show|yes)\b/.test(cmd)
-      && !/\d|\b(mas|porem|outr[oa]|dia|hora|horario)\b/.test(cmd)) return "yes";
+  if (/^(sim|pode|confirm|ok|okay|beleza|blz|fechado|isso|claro|perfeito|certo|bora|show|yes|sure|yeah|yep|go ahead|sounds good|please|book it)\b/.test(cmd)
+      && !/\d|\b(mas|porem|outr[oa]|dia|hora|horario|but|other|another|different|day|time)\b/.test(cmd)) return "yes";
   return null;
 }
 
@@ -126,7 +125,7 @@ const addMinutes = (hhmm: string, n: number) => {
   const total = toMinutes(hhmm) + n;
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 };
-const MY_BOOKINGS = new Set(["meus horarios", "meus agendamentos", "my bookings", "/agendamentos"]);
+const MY_BOOKINGS = new Set(["meus horarios", "meus agendamentos", "my bookings", "my appointments", "/agendamentos", "/bookings"]);
 const HELP = new Set(["ajuda", "help", "/help", "/ajuda"]);
 
 /** Nome: letras (com acento), espaço, apóstrofo e hífen; 2 a 60 caracteres. */
@@ -475,7 +474,7 @@ export async function handleMessage(params: {
       const s = state;
       // Horário escrito ("18", "às 6", "18h30") ou valor do botão ("18:00"): regra fixa, sem IA.
       // Número solto aqui é sempre hora: a lista não mostra posições.
-      const written = parseClockTime(cmd);
+      const written = lexiconFor(profile).clock(cmd);
       let slot: { start: string; professionalId: string } | undefined;
       if (written) {
         const wanted = toBusinessHour(written, openingMinute(profile, s.date));

@@ -44,6 +44,8 @@ type Fmt = {
   date: (isoDate: string) => string;
   dateTime: (isoInstant: string) => string;
   time: (isoInstant: string) => string;
+  /** "HH:MM" local (24 h) no formato de leitura do idioma: "16:30" ou "4:30 PM". */
+  clock: (hhmm: string) => string;
   price: (cents: number) => string;
   service: (id: string) => string;
   pro: (id: string) => string;
@@ -57,11 +59,19 @@ function formatters(p: BusinessProfile): Fmt {
     month: "2-digit",
   });
   const money = new Intl.NumberFormat(p.locale, { style: "currency", currency: p.currency });
+  // Inglês lê 12 h ("4:30 PM"); os botões continuam enviando "16:30" por baixo.
+  const twelve = p.locale === "en";
+  const clock = (hhmm: string) => {
+    if (!twelve) return hhmm;
+    const [h, m] = hhmm.split(":").map(Number) as [number, number];
+    return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+  };
   return {
+    clock,
     // Meio-dia local evita que a data "escorregue" de dia ao formatar.
     date: (d) => dateFmt.format(zonedToUtc(d, "12:00", p.timezone)),
-    dateTime: (i) => `${dateFmt.format(new Date(i))}, ${localTime(new Date(i), p.timezone)}`,
-    time: (i) => localTime(new Date(i), p.timezone),
+    dateTime: (i) => `${dateFmt.format(new Date(i))}, ${clock(localTime(new Date(i), p.timezone))}`,
+    time: (i) => clock(localTime(new Date(i), p.timezone)),
     price: (c) => money.format(c / 100),
     service: (id) => p.services.find((s) => s.id === id)?.name ?? id,
     pro: (id) => p.professionals.find((x) => x.id === id)?.name ?? id,
@@ -118,7 +128,7 @@ const pt = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       // O botão envia o próprio horário: "18:00" não se confunde com a posição na lista.
       return {
         text: `Horários livres em ${f.date(r.date)}. Escolha um${r.more ? " ou escreva outro horário, por exemplo: 18h" : ""}:`,
-        options: labels.map((l) => ({ label: l, value: l })),
+        options: r.starts.map((iso, i) => ({ label: labels[i]!, value: localTime(new Date(iso), p.timezone) })),
       };
     }
     case "confirm": {
@@ -223,7 +233,7 @@ const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
       const labels = r.starts.map(f.time);
       return {
         text: `Free times on ${f.date(r.date)}. Pick one${r.more ? " or type another time, like 6pm" : ""}:`,
-        options: labels.map((l) => ({ label: l, value: l })),
+        options: r.starts.map((iso, i) => ({ label: labels[i]!, value: localTime(new Date(iso), p.timezone) })),
       };
     }
     case "confirm": {
@@ -279,7 +289,7 @@ const en = (p: BusinessProfile, f: Fmt, r: Reply): OutgoingMessage => {
     case "stale_option":
       return { text: "Those buttons are from an earlier message. Please use the ones in the latest message." };
     case "time_unavailable":
-      return { text: `${r.time} isn't free on ${f.date(r.date)}.` };
+      return { text: `${f.clock(r.time)} isn't free on ${f.date(r.date)}.` };
     case "which_date":
       return { text: `${f.service(r.serviceId)}: which of these dates?`, options: asOptions(r.dates.map(f.date)) };
   }
