@@ -13,6 +13,8 @@ const Body = z.object({
   businessId: z.string().max(64),
   messageId: z.string().uuid(),
   text: z.string().min(1).max(MAX_INPUT_CHARS * 2), // o núcleo recusa acima do limite com mensagem amigável
+  /** Demonstração: devolve também o rastro da decisão. Só os negócios de exemplo existem aqui. */
+  trace: z.boolean().optional(),
 });
 
 const IP_LIMIT_PER_MINUTE = 60;
@@ -31,7 +33,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
-  const { businessId, messageId, text } = parsed.data;
+  const { businessId, messageId, text, trace } = parsed.data;
   if (!webBusinessIds(e).includes(businessId)) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
@@ -54,13 +56,13 @@ export async function POST(req: NextRequest) {
   }
 
   const result = await handleIncoming(
-    { businessId, channel: "web", externalUserId: sessionId, messageId, text },
+    { businessId, channel: "web", externalUserId: sessionId, messageId, text, trace },
     deps,
   );
 
   const res =
     result.kind === "reply"
-      ? NextResponse.json({ messages: result.messages })
+      ? NextResponse.json(trace ? { messages: result.messages, trace: result.trace } : { messages: result.messages })
       : result.kind === "duplicate"
         ? NextResponse.json({ messages: [] })
         : NextResponse.json({ error: "not_found" }, { status: 404 });

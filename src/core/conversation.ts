@@ -71,6 +71,25 @@ export function parseState(raw: unknown): ConversationState {
 }
 
 export type Customer = { id: string; name: string | null };
+
+/**
+ * Rastro de uma mensagem, para a demonstração "por dentro" do agente. Só descreve o que
+ * aconteceu; nunca muda a decisão. Contém a frase do próprio visitante e as leituras,
+ * nunca o prompt nem dados de outros clientes.
+ */
+export type TurnTrace = {
+  /** "fixed": comando, botão ou horário lido por regra fixa, sem IA. "interpreted": passou por IA + regras. */
+  path?: "fixed" | "interpreted";
+  rules?: Intent | null;
+  /** Saída crua do modelo (antes da validação), ou o motivo da falha. */
+  ai?: unknown;
+  aiError?: string;
+  /** Leitura validada da IA (o que sobreviveu ao contrato e ao catálogo). */
+  aiValidated?: Intent | null;
+  final?: Intent | null;
+  /** Onde as regras discordaram da IA, em palavras. */
+  corrections: string[];
+};
 export type TurnResult = { state: ConversationState; messages: OutgoingMessage[] };
 
 /** Normaliza para comparar comandos: minúsculas e sem acentos. */
@@ -138,8 +157,12 @@ export async function handleMessage(params: {
   customer: Customer;
   state: ConversationState;
   text: string;
+  /** Opcional: preenchido com o rastro desta mensagem (demonstração). */
+  trace?: TurnTrace;
 }): Promise<TurnResult> {
   const { profile, ports, customer } = params;
+  const trace = params.trace;
+  if (trace) trace.path = "fixed";
   let state = params.state;
   const now = ports.clock();
   const out: Reply[] = [];
@@ -258,19 +281,42 @@ export async function handleMessage(params: {
    * nomes de serviço). Elas assumem se a IA falhar e completam o que a IA deixar em branco.
    */
   const interpret = async (): Promise<Intent | null> => {
+    const final = await combine();
+    if (trace) trace.final = final;
+    return final;
+  };
+
+  const combine = async (): Promise<Intent | null> => {
     const rules = interpretByRules(cmd, profile, now);
     let ai: Intent | null = null;
+    if (trace) {
+      trace.path = "interpreted";
+      trace.rules = rules;
+    }
     if (ports.interpreter) {
       try {
-        ai = validateIntent(await ports.interpreter.interpret({ text, profile, now }), profile, now);
-      } catch {
+        const raw = await ports.interpreter.interpret({ text, profile, now });
+        ai = validateIntent(raw, profile, now);
+        if (trace) {
+          trace.ai = raw;
+          trace.aiValidated = ai;
+          if (!ai) trace.corrections.push("ai_output_rejected");
+        }
+      } catch (error) {
         ai = null;
+        if (trace) trace.aiError = error instanceof Error ? error.message.slice(0, 80) : "unknown";
       }
+    } else if (trace) trace.aiError = "no_model";
+    if (!ai) {
+      if (trace && rules) trace.corrections.push("rules_only");
+      return rules;
     }
-    if (!ai) return rules;
     if (!rules) return ai;
     // Pedido de serviço lido como conversa ("corte ontem" → off_topic): vale a leitura de agendamento.
-    if ((ai.intent === "off_topic" || ai.intent === "greeting") && rules.serviceId) return rules;
+    if ((ai.intent === "off_topic" || ai.intent === "greeting") && rules.serviceId) {
+      trace?.corrections.push(`intent:${ai.intent}→book`);
+      return rules;
+    }
     if (ai.intent !== "book") return ai;
     const merged: Intent = { ...ai };
     merged.serviceId ??= rules.serviceId;
@@ -278,6 +324,11 @@ export async function handleMessage(params: {
     // Data escrita de forma explícita ("sexta", "amanhã", "24/12") é calculada, não adivinhada:
     // a regra vence a IA (modelos às vezes erram o dia da semana).
     if (rules.date || rules.dateIssue || rules.dateOptions) {
+      if (trace) {
+        const said = ai.date ?? ai.dateIssue ?? "—";
+        const now_ = rules.dateOptions ? rules.dateOptions.join("|") : (rules.date ?? rules.dateIssue ?? "—");
+        if (said !== now_) trace.corrections.push(`date:${said}→${now_}`);
+      }
       delete merged.date;
       delete merged.dateIssue;
       if (rules.date) merged.date = rules.date;
@@ -287,7 +338,12 @@ export async function handleMessage(params: {
     }
     // Hora com número ("às 15h", "depois das 3") também; períodos ("de manhã") ficam com a IA.
     const clock = rules.timePreference && rules.timePreference.kind !== "period" && rules.timePreference.kind !== "any";
-    if (clock) merged.timePreference = rules.timePreference;
+    if (clock) {
+      const a = ai.timePreference && "time" in ai.timePreference ? ai.timePreference.time : ai.timePreference?.kind;
+      const r = rules.timePreference && "time" in rules.timePreference ? rules.timePreference.time : undefined;
+      if (trace && a !== r) trace.corrections.push(`time:${a ?? "—"}→${r}`);
+      merged.timePreference = rules.timePreference;
+    }
     else merged.timePreference ??= rules.timePreference;
     return merged;
   };

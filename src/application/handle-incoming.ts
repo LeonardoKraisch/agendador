@@ -1,4 +1,4 @@
-import { handleMessage, parseState, type Customer } from "../core/conversation.ts";
+import { handleMessage, parseState, type Customer, type TurnTrace } from "../core/conversation.ts";
 import type { BusinessProfile } from "../core/profile.ts";
 import type { BookingPort, CustomerPort, InterpreterPort } from "../core/ports.ts";
 import { type OutgoingMessage, render } from "../core/replies.ts";
@@ -51,11 +51,13 @@ export type IncomingMessage = {
    * como o Telegram). Se a conversa já avançou, o clique é de uma mensagem antiga e é recusado.
    */
   optionsVersion?: number;
+  /** Pede o rastro da decisão (demonstração do agente por dentro). */
+  trace?: boolean;
 };
 
 export type IncomingResult =
   /** `version`: versão da conversa depois desta resposta, para carimbar os botões enviados. */
-  | { kind: "reply"; messages: OutgoingMessage[]; version?: number }
+  | { kind: "reply"; messages: OutgoingMessage[]; version?: number; trace?: TurnTrace }
   | { kind: "duplicate" }
   | { kind: "unknown_business" }
   | { kind: "channel_disabled" };
@@ -129,16 +131,18 @@ export async function handleIncoming(msg: IncomingMessage, deps: Deps): Promise<
     : undefined;
 
   try {
+    const trace: TurnTrace | undefined = msg.trace ? { corrections: [] } : undefined;
     const result = await handleMessage({
       profile,
       ports: { bookings: deps.bookings, customers: deps.customers, interpreter, clock },
       customer,
       state,
       text: msg.text,
+      trace,
     });
     const version = await store.saveConversation(customer.id, result.state, saved ? saved.version : null);
     if (version === null) log?.("state_conflict", { customerId: customer.id });
-    return { kind: "reply", messages: result.messages, version: version ?? undefined };
+    return { kind: "reply", messages: result.messages, version: version ?? undefined, trace };
   } catch (error) {
     // Nunca expõe detalhes do erro ao cliente.
     log?.("handler_error", { message: error instanceof Error ? error.message : String(error) });
