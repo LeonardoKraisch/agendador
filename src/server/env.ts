@@ -8,6 +8,8 @@ const EnvSchema = z.object({
   SESSION_SECRET: z.string().min(32),
   /** Negócios que o chat web público pode atender (lista separada por vírgula). */
   WEB_BUSINESS_IDS: z.string().default("barbearia-centro,clinica-movimento"),
+  /** Sites que podem embutir a demo do chat (origens exatas, separadas por vírgula). */
+  PORTFOLIO_ORIGINS: z.string().default("https://leonardokraisch.dev,https://www.leonardokraisch.dev,http://localhost:3001"),
 
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
@@ -43,3 +45,6 @@ export function env(): Env {
 
 export const webBusinessIds = (e: Env) =>
   e.WEB_BUSINESS_IDS.split(",").map((s) => s.trim()).filter(Boolean);
+
+export const portfolioOrigins = (e: Env) =>
+  e.PORTFOLIO_ORIGINS.split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
