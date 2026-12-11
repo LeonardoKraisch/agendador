@@ -7,7 +7,7 @@ const EnvSchema = z.object({
   /** Segredo para assinar o cookie de sessão do chat web (mínimo 32 caracteres). */
   SESSION_SECRET: z.string().min(32),
   /** Negócios que o chat web público pode atender (lista separada por vírgula). */
-  WEB_BUSINESS_IDS: z.string().default("barbearia-centro,clinica-movimento"),
+  WEB_BUSINESS_IDS: z.string().default("barbearia-centro,clinica-movimento,downtown-barbers"),
   /** Sites que podem embutir a demo do chat (origens exatas, separadas por vírgula). */
   PORTFOLIO_ORIGINS: z.string().default("https://leonardokraisch.dev,https://www.leonardokraisch.dev,http://localhost:3001"),
 
